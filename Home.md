@@ -1,1 +1,4 @@
-Welcome to the core wiki!
+Welcome to the Webrium Core wiki!
+
+* [Route Class Documentation](https://github.com/webrium/core/wiki/Route-Class-Documentation)
+* [Session Class Documentation](https://github.com/webrium/core/wiki/Session-Class-Documentation)
