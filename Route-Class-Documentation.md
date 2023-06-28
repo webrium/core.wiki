@@ -45,20 +45,46 @@ Route::delete('/users/{id}', 'UserController@delete');
 
 ## Group Method
 
-This method is used to group similar routes together under a common prefix. It takes a prefix string and a callback function as arguments. All routes added inside the callback will have the prefix added to their URL.
+The group method is used for grouping routes with the same prefix. Middleware can also be defined for it to control user access to the routes.
 
+In its simplest form, you can group routes like this:
 ```php
-Route::group(string $prefix, callable $callback): void
-```
-
-**Example:**
-```php
-Route::group('/admin', function(){
-    Route::get('/', 'AdminController@index');
-    Route::get('/users', 'AdminController@users');
+Route::group('admin', function(){
+    Route::get('post/list', 'IndexController->showPostList');
 });
 ```
-All routes inside the `group` will have `/admin` prefixed to their URL.
+
+But you can also pass an array as the first parameter of the group method with two properties: 'prefix' and 'middleware'.
+
+```php
+function checkIsAdmin(){
+    
+    //...
+    return true;
+}
+
+Route::group(['prefix'=>'admin', 'middleware'=> checkIsAdmin() ], function(){
+    Route::get('post/list', 'IndexController->showPostList');
+    // ..
+});
+
+// OR
+
+Route::group(['prefix'=>'admin', 'middleware'=> 'checkIsAdmin' ], function(){
+    Route::get('post/list', 'IndexController->showPostList');
+    // ...
+});
+```
+
+Alternatively, you can create a function inside it:
+```php
+Route::group(['middleware' => function () {
+    // Middleware logic here
+    return true; // or false
+}], function () {
+    // Routes for this group
+});
+```
 
 ## getRouteByName Method
 
