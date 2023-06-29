@@ -9,6 +9,7 @@ Route::source(array $route_file_names): void
 
 This method takes an array of route file names and includes them from the `routes` directory. Each route file should contain respective routing code for a specific part of the application.
 
+In the Webrium framework, the method is used in the `public/index.php` , and other path files can be added to it by editing it.
 **Example:**
 ```php
 Route::source(['web.php', 'api.php']);
@@ -24,6 +25,7 @@ Route::get(string $url, string|callable $handler, string $route_name = ''): void
 Route::post(string $url, string|callable $handler, string $route_name = ''): void
 Route::put(string $url, string|callable $handler, string $route_name = ''): void
 Route::delete(string $url, string|callable $handler, string $route_name = ''): void
+Route::any(string $url, string|callable $handler, string $route_name = ''): void
 ```
 
 **Example:**
