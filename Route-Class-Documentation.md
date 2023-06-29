@@ -36,13 +36,13 @@ Route::get('/users/{id}', function($id){
 }, 'user.show');
 
 // route with POST method
-Route::post('/users', 'UserController@store');
+Route::post('/users', 'UserController->store');
 
 // route with PUT method
-Route::put('/users/{id}', 'UserController@update');
+Route::put('/users/{id}', 'UserController->update');
 
 // route with DELETE method
-Route::delete('/users/{id}', 'UserController@delete');
+Route::delete('/users/{id}', 'UserController->delete');
 ```
 
 ## Group Method
