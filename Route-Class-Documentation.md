@@ -45,43 +45,48 @@ Route::delete('/users/{id}', 'UserController@delete');
 
 ## Group Method
 
-The group method is used for grouping routes with the same prefix. Middleware can also be defined for it to control user access to the routes.
+The group method is used to categorize routes. You can define the same prefix for them. Middleware can also be defined for it to control user access to the routes.
 
-In its simplest form, you can group routes like this:
+The group method contains two parameters. The first parameter can receive a string type and an array including prefix and middleware properties, and a function is created in the second parameter to define the paths in it.
+If the first parameter is a string, it is considered as a prefix:
 ```php
 Route::group('admin', function(){
     Route::get('post/list', 'IndexController->showPostList');
 });
 ```
 
-But you can also pass an array as the first parameter of the group method with two properties: 'prefix' and 'middleware'.
+You can create the first parameter as an array and define the `prefix` and `middleware` for it :
 
 ```php
 function checkIsAdmin(){
-    
-    //...
     return true;
 }
 
 Route::group(['prefix'=>'admin', 'middleware'=> checkIsAdmin() ], function(){
-    Route::get('post/list', 'IndexController->showPostList');
-    // ..
 });
 
-// OR
+```
+The middleware value can be of `boolean` type or the name of the function or it can be created directly in that `function`. Finally, when the value received by the middleware is `true`, it gives access to the paths inside it
+Also, middleware can contain an `array` of values as mentioned above
 
+Some more examples of group :
+
+```PHP
 Route::group(['prefix'=>'admin', 'middleware'=> 'checkIsAdmin' ], function(){
-    Route::get('post/list', 'IndexController->showPostList');
-    // ...
 });
 ```
 
-Alternatively, you can create a function inside it:
 ```php
 Route::group(['middleware' => function () {
     // Middleware logic here
     return true; // or false
 }], function () {
+    // Routes for this group
+});
+```
+
+```php
+Route::group(['middleware' => [$is_admin, $is_login]], function () {
     // Routes for this group
 });
 ```
