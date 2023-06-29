@@ -120,22 +120,22 @@ Route::setNotFoundRoutePage(function(){
 });
 ```
 
-## runController Method
+## executeControllerMethod Method
 
-This method takes a controller handler string and optional parameters, then executes the specified controller method.
+In special cases, if we want to execute a method in a controller by ourselves, we can do this by using the executeControllerMethod method, which receives two parameters, the first parameter contains a string in the format ControllerClass->methodName, and the second parameter is optional. and if your method has parameters, you can define and value those parameters
 
 ```php
-Route::runController(string $handler_string, array $params = []): mixed
+Route::executeControllerMethod(string $handler_string, array $params = []): mixed
 ```
 
 **Example:**
 ```php
-$result = Route::runController('UserController@show', ['id' => 1]);
+$result = Route::runController('UserController->show', ['id' => 1]);
 ```
 
 ## run Method
 
-This method runs the routing logic by matching the requested URL with defined routes. If a match is found, the corresponding handler is executed. If no match is found, the `pageNotFound` method is called.
+This method implements the routing logic by matching the requested URL with the defined routes. If a match is found, the corresponding handler is executed. If no match is found, a 404 error message is displayed. This function is called by default in the Webrium framework
 
 ```php
 Route::run(): void
