@@ -74,7 +74,7 @@ Also, middleware can contain an `array` of values as mentioned above
 Some more examples of group :
 
 ```PHP
-Route::group(['prefix'=>'admin', 'middleware'=> 'checkIsAdmin' ], function(){
+Route::group(['prefix'=>'admin', 'middleware'=> ['checkIsAdmin'] ], function(){
 });
 ```
 
