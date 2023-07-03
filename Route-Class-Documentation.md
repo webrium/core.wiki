@@ -64,7 +64,7 @@ function checkIsAdmin(){
     return true;
 }
 
-Route::group(['prefix'=>'admin', 'middleware'=> checkIsAdmin() ], function(){
+Route::group(['prefix'=>'admin', 'middleware'=> 'checkIsAdmin' ], function(){
 });
 
 ```
