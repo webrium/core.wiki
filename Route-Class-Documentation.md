@@ -50,8 +50,7 @@ Route::delete('/users/{id}', 'UserController->delete');
 
 The group method is used to categorize routes. You can define the same prefix for them. Middleware can also be defined for it to control user access to the routes.
 
-The group method contains two parameters. The first parameter can receive a string type or an array including prefix and middleware properties, and a function is created in the second parameter to define the paths in it.
-If the first parameter is a string, it is considered as a prefix:
+The group method contains two parameters. The first parameter can receive a string type or an array including prefix and middleware properties,  If the first parameter is a string, it is considered as a prefix. and a function is created in the second parameter to define the paths in it :
 ```php
 Route::group('admin', function(){
     Route::get('post/list', 'IndexController->showPostList');
