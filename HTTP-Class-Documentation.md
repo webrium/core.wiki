@@ -1,4 +1,4 @@
-# HTTP Class Documentation
+
 
 The `Http` class provides a set of methods for sending HTTP requests. It supports POST and GET requests, as well as sending JSON data.
 
