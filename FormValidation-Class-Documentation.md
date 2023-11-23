@@ -1,6 +1,25 @@
 The FormValidation class provides features to make validation of forms and information easier and faster
 
 
+```PHP
+
+$form = new FormValidation();
+
+$form
+  ->field('name')->required()->min(3)
+  ->field('email')->required()->email()
+  ->field('age')->min(18)
+  ->field('password')->required()->min(6)->confirmed('confirm_password');
+
+if($form->isValid() == false){
+  echo $form->getFirstErrorMessage();
+}
+else{
+ // ....
+}
+```
+
+
 **Methods:**
 
 * **loadValidationMessages():void** : Loads the validation messages from the `validation.php` file in the `langs` directory of the current locale.
