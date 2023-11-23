@@ -108,28 +108,3 @@ The email is not valid :(
 
 * **isValid()**: Returns the validation result. If the information was sent correctly and the validation was successful, it will return true value, otherwise it will return false value.
 
-
-
-**Examples:**
-
-```php
-$validator = new FormValidation();
-
-$validator->field('name')
-         ->required()
-         ->string()
-         ->digitsBetween(3, 25);
-
-$validator->field('email')
-         ->required()
-         ->email();
-
-if (!$validator->isValid()) {
-    $errors = $validator->getAllError();
-    foreach ($errors as $error) {
-        echo $error['message'] . '<br />';
-    }
-} else {
-    echo 'Form data is valid.';
-}
-```
