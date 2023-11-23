@@ -5,3 +5,4 @@ Welcome to the Webrium Core wiki!
 * [JWT (JSON Web Token) Documentation](https://github.com/webrium/core/wiki/JWT-Documentation)
 * [Hash Class Documentation](https://github.com/webrium/core/wiki/Hash-Class-Documentation)
 * [HTTP Class Documentation](https://github.com/webrium/core/wiki/HTTP-Class-Documentation)
+* [Email Documentation](https://github.com/webrium/core/wiki/Email-Documentation)
