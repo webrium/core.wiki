@@ -20,9 +20,43 @@ else{
 ```
 
 
+The error text is received from the `validation.php` file located in the `app/Storage/Langs/en/` path.
+
+
+You can customize that file according to your needs or your language.
+Also, you can easily specify error messages when writing the validation code, as in the example below:
+
+```PHP
+
+$input = [
+  'email'=> 'invalidemailstring',
+];
+
+$form = new FormValidation($input );
+
+$form
+  ->field('email')
+     ->required('Please enter the email field')
+     ->email('The email is not valid :(')
+
+if($form->isValid() == false){
+  echo $form->getFirstErrorMessage();
+}
+else{
+ // ....
+}
+```
+
+Output:
+``
+The email is not valid :(
+``
+
+
+
+
 **Methods:**
 
-* **loadValidationMessages():void** : Loads the validation messages from the `validation.php` file in the `langs` directory of the current locale.
 
 * **field(string $name,$translation=null)**: Sets the current field to validate.
 
