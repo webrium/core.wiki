@@ -1,4 +1,4 @@
-The FormValidation class provides features to make validation of forms and information easier and faster
+The FormValidation class provides features that can validate the information received from the user with the desired features.
 
 
 ```PHP
