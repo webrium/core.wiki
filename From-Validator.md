@@ -353,37 +353,6 @@ $validator->field('username')->notIn(['admin', 'root', 'system']);
 
 ---
 
-### File Validation
-
-#### `image($maxSizeKB)`
-Field must be a valid uploaded image file.
-
-**Supported Formats:** JPEG, PNG, GIF, WebP, SVG
-
-**Security Features:**
-- MIME type validation
-- File extension validation
-- Optional file size limit
-
-```php
-// Image without size limit
-$validator->field('avatar')->required()->image();
-
-// Image with max 2MB size
-$validator->field('photo')->required()->image(2048); // 2048 KB = 2 MB
-
-// Profile picture: max 500KB
-$validator->field('profile_pic')->image(500);
-```
-
-**Security Checks:**
-- Validates actual MIME type (not just extension)
-- Checks file extension against whitelist
-- Verifies upload succeeded without errors
-- Optional size limit
-
----
-
 ### Date & JSON Validation
 
 #### `date($format)`
@@ -547,34 +516,7 @@ All input values are automatically sanitized:
 - Security against null byte injection
 ```
 
-### 3. File Upload Security
-
-Image validation includes multiple security layers:
-
-```php
-$validator->field('avatar')->image(2048);
-
-// Security checks:
-- MIME type validation (actual file type)
-- Extension whitelist check
-- Upload error verification
-- File size limit
-- No reliance on client-provided data
-```
-
-**Example - What gets blocked:**
-```php
-// Malicious file renamed to .jpg
-evil.php.jpg → Blocked (MIME type mismatch)
-
-// Oversized file
-10MB_image.jpg → Blocked (exceeds limit)
-
-// Invalid upload
-corrupt_file.jpg → Blocked (upload error)
-```
-
-### 4. SQL Injection Prevention
+### 3. SQL Injection Prevention
 
 While validator doesn't directly interact with database, it helps prevent SQL injection by:
 - Type validation (integer, numeric)
@@ -608,8 +550,6 @@ return [
     'alpha' => 'The :attribute must only contain letters.',
     'alpha_num' => 'The :attribute must only contain letters and numbers.',
     'phone' => 'The :attribute must be a valid phone number.',
-    'image' => 'The :attribute must be a valid image file.',
-    'image_size' => 'The :attribute must not be larger than :max KB.',
     // ... more messages
 ];
 ```
@@ -718,30 +658,7 @@ if ($validator->passes()) {
 }
 ```
 
-### Example 3: File Upload with Validation
-
-```php
-$validator = new Validator();
-
-$validator->field('title')->required()->string()->max(100);
-$validator->field('description')->nullable()->string()->max(500);
-$validator->field('image')->required()->image(5120); // Max 5MB
-$validator->field('category')->required()->in(['tech', 'business', 'lifestyle']);
-
-if ($validator->fails()) {
-    echo $validator->getFirstErrorMessage();
-    exit;
-}
-
-// Process file upload
-if (isset($_FILES['image'])) {
-    $file = $_FILES['image'];
-    $uploadPath = 'uploads/' . uniqid() . '_' . $file['name'];
-    move_uploaded_file($file['tmp_name'], $uploadPath);
-}
-```
-
-### Example 4: API Request Validation
+### Example 3: API Request Validation
 
 ```php
 use Webrium\Validator;
@@ -768,7 +685,7 @@ $data = json_decode(App::input('data'), true);
 // ...
 ```
 
-### Example 5: Complex Form with Conditional Rules
+### Example 4: Complex Form with Conditional Rules
 
 ```php
 $validator = new Validator();
@@ -796,7 +713,7 @@ if ($validator->passes()) {
 }
 ```
 
-### Example 6: Multi-step Form Validation
+### Example 5: Multi-step Form Validation
 
 ```php
 // Step 1: Personal Information
@@ -826,7 +743,6 @@ function validateStep3($data) {
     $validator = new Validator($data);
     
     $validator->field('phone')->nullable()->phone();
-    $validator->field('avatar')->sometimes()->image(2048);
     $validator->field('bio')->nullable()->string()->max(500);
     
     return $validator;
@@ -929,12 +845,6 @@ if ($validator->fails()) {
 | `regex($pattern, $message)` | `string $pattern, string\|null $message` | `self` |
 | `in($values, $message)` | `array $values, string\|null $message` | `self` |
 | `notIn($values, $message)` | `array $values, string\|null $message` | `self` |
-
-### File Validation
-
-| Method | Parameters | Returns |
-|--------|------------|---------|
-| `image($maxSizeKB, $message)` | `int\|null $maxSizeKB, string\|null $message` | `self` |
 
 ### Date & JSON
 
@@ -1056,17 +966,7 @@ $validator->field('credit_card')
 $validator->field('credit_card')->required()->digits(16);
 ```
 
-### 8. Validate File Uploads Properly
-
-```php
-// ✓ GOOD - Size limit and security
-$validator->field('avatar')->required()->image(2048); // 2MB max
-
-// ✗ BAD - No size limit
-$validator->field('avatar')->required()->image(); // Could accept huge files
-```
-
-### 9. Don't Trust Client-Side Validation
+### 8. Don't Trust Client-Side Validation
 
 ```php
 // ✓ GOOD - Always validate server-side
@@ -1081,7 +981,7 @@ if ($validator->fails()) {
 // (Client-side validation can be bypassed)
 ```
 
-### 10. Use Localization for Multi-language Apps
+### 9. Use Localization for Multi-language Apps
 
 ```php
 // Set locale based on user preference
@@ -1120,28 +1020,7 @@ function validateUpdateRequest() {
 }
 ```
 
-### Pattern 2: Form with File Upload
-
-```php
-function validateWithFile() {
-    $validator = new Validator();
-    
-    // Text fields
-    $validator->field('name')->required()->string();
-    $validator->field('description')->nullable()->string()->max(500);
-    
-    // File upload
-    $validator->field('document')->required()->image(5120);
-    
-    if ($validator->fails()) {
-        return ['success' => false, 'errors' => $validator->getErrors()];
-    }
-    
-    return ['success' => true];
-}
-```
-
-### Pattern 3: Conditional Validation Based on Another Field
+### Pattern 2: Conditional Validation Based on Another Field
 
 ```php
 $data = App::input();
@@ -1217,11 +1096,9 @@ $validator->field('test')->regex('/^\w+$/');
 1. **Always validate server-side** - Never trust client-side validation alone
 2. **Use type validation** - Prevents type juggling attacks
 3. **Limit string lengths** - Prevents buffer overflow and DoS
-4. **Validate file uploads** - Check MIME type, not just extension
-5. **Use whitelists** - Prefer `in()` over `notIn()` for security
-6. **Sanitize regex** - Framework protects against ReDoS, but be careful
-7. **Validate numeric ranges** - Prevent integer overflow
-8. **Check file sizes** - Prevent disk space exhaustion
+4. **Use whitelists** - Prefer `in()` over `notIn()` for security
+5. **Sanitize regex** - Framework protects against ReDoS, but be careful
+6. **Validate numeric ranges** - Prevent integer overflow
 
 ---
 
@@ -1234,3 +1111,7 @@ $validator->field('test')->regex('/^\w+$/');
 5. **Stop at first error** (done automatically per field)
 
 ---
+
+## License
+
+Part of the Webrium Framework. See framework license for details.
