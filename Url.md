@@ -1,545 +1,1124 @@
-# Url Class Documentation
+# Webrium Url
 
-The `Url` class provides comprehensive utilities for URL generation, parsing, manipulation, and request analysis in the Webrium framework.
+A comprehensive URL utility class for the Webrium framework. This class provides powerful tools for URL generation, parsing, manipulation, and request information retrieval.
+
+## Features
+
+- **URL Generation**: Create absolute and relative URLs
+- **URL Parsing**: Parse and build URLs from components
+- **Query String Manipulation**: Add, update, or remove query parameters
+- **Request Information**: Get method, IP addresses, user agent
+- **Security Features**: Check HTTPS, validate origins, detect AJAX requests
+- **URL Pattern Matching**: Match URLs against patterns with wildcard support
+- **SEO Tools**: Automatic trailing slash management
+- **Mobile Detection**: Detect mobile devices
+- **CORS Support**: Handle origin and referer validation
+- **No Installation Required**: Part of the Webrium framework
 
 ## Table of Contents
 
-- [Installation](#installation)
-- [Basic Usage](#basic-usage)
+- [Basic URL Information](#basic-url-information)
 - [URL Generation](#url-generation)
-- [URL Information](#url-information)
-- [Origin & Referer Detection](#origin--referer-detection)
 - [Request Information](#request-information)
-- [URL Manipulation](#url-manipulation)
-- [Query Parameters](#query-parameters)
+- [URL Parsing and Building](#url-parsing-and-building)
+- [Query String Operations](#query-string-operations)
+- [URL Pattern Matching](#url-pattern-matching)
+- [Origin and Referer](#origin-and-referer)
 - [Security Features](#security-features)
-- [API Reference](#api-reference)
+- [Mobile and AJAX Detection](#mobile-and-ajax-detection)
+- [SEO Features](#seo-features)
 
-## Installation
+## Basic URL Information
 
-The `Url` class is included in the Webrium framework. No additional installation is required.
+### Get Current Domain
+
+#### `domain(): string`
+
+Get the current domain/host.
 
 ```php
 use Webrium\Url;
+
+$domain = Url::domain();
+// Returns: example.com or www.example.com or localhost:8080
 ```
 
-## Basic Usage
+### Get Request Scheme
+
+#### `scheme(bool $withSeparator = false): string`
+
+Get the request scheme (http or https).
 
 ```php
-// Get current URL
-$current = Url::current();
+// Without separator
+$scheme = Url::scheme();
+// Returns: "http" or "https"
 
-// Get base URL
-$base = Url::base();
+// With separator
+$scheme = Url::scheme(true);
+// Returns: "http://" or "https://"
+```
 
-// Generate URL
-$url = Url::to('api/users');
+### Check HTTPS
 
-// Get domain
-$domain = Url::domain();
+#### `isSecure(): bool`
+
+Check if the current request is using HTTPS.
+
+```php
+if (Url::isSecure()) {
+    echo "Connection is secure";
+} else {
+    echo "Warning: Insecure connection";
+}
+```
+
+**Detects HTTPS from:**
+- `$_SERVER['HTTPS']`
+- `$_SERVER['HTTP_X_FORWARDED_PROTO']` (for proxies/load balancers)
+- `$_SERVER['HTTP_X_FORWARDED_SSL']`
+- `$_SERVER['SERVER_PORT']` (port 443)
+
+### Get Home URL
+
+#### `home(): string`
+
+Get the base URL with scheme and domain.
+
+```php
+$homeUrl = Url::home();
+// Returns: https://example.com
+```
+
+### Get Base URL
+
+#### `base(): string`
+
+Get the application base URL (includes subdirectory if exists).
+
+```php
+$baseUrl = Url::base();
+// Returns: https://example.com/myapp (if in subdirectory)
+// Returns: https://example.com (if in root)
 ```
 
 ## URL Generation
 
-### Get Base URLs
+### Generate URLs
+
+#### `to(string $path = ''): string`
+
+Generate a full URL from a relative path.
 
 ```php
-// Get home URL (scheme + domain)
-$home = Url::home();
+// Basic usage
+$url = Url::to('users');
+// Returns: https://example.com/users
+
+$url = Url::to('admin/dashboard');
+// Returns: https://example.com/admin/dashboard
+
+// With leading slash (automatically handled)
+$url = Url::to('/products');
+// Returns: https://example.com/products
+
+// Empty path returns base URL
+$url = Url::to();
 // Returns: https://example.com
-
-// Get base URL (includes subdirectory)
-$base = Url::base();
-// Returns: https://example.com/myapp
-
-// Generate URL from path
-$url = Url::to('api/users');
-// Returns: https://example.com/myapp/api/users
 ```
 
 ### Get Current URL
 
-```php
-// Get current URL without query string
-$current = Url::current();
-// Returns: https://example.com/myapp/users
+#### `current(bool $withQueryString = false): string`
 
-// Get current URL with query string
-$full = Url::current(true);
-// or
-$full = Url::full();
-// Returns: https://example.com/myapp/users?page=1&sort=name
+Get the current full URL.
+
+```php
+// Without query string
+$url = Url::current();
+// Returns: https://example.com/products/view
+
+// With query string
+$url = Url::current(true);
+// Returns: https://example.com/products/view?id=5&sort=name
 ```
 
-## URL Information
+#### `full(): string`
 
-### Scheme and Security
+Get the current URL with query string (alias for `current(true)`).
 
 ```php
-// Get scheme
-$scheme = Url::scheme();
-// Returns: 'https' or 'http'
-
-// Get scheme with separator
-$scheme = Url::scheme(true);
-// Returns: 'https://' or 'http://'
-
-// Check if secure
-if (Url::isSecure()) {
-    // HTTPS connection
-}
+$fullUrl = Url::full();
+// Returns: https://example.com/products?category=electronics&page=2
 ```
 
-### Domain Information
+### Get URI Path
+
+#### `uri(bool $withQueryString = false): string`
+
+Get the current URI path (without domain).
 
 ```php
-// Get current domain
-$domain = Url::domain();
-// Returns: example.com
-
-// Get document root
-$root = Url::documentRoot();
-// Returns: /var/www/html
-```
-
-### URI and Segments
-
-```php
-// Get URI path
+// Without query string
 $uri = Url::uri();
-// Returns: /myapp/users
+// Returns: /products/view
 
-// Get URI with query string
+// With query string
 $uri = Url::uri(true);
-// Returns: /myapp/users?page=1
-
-// Get path segments
-$segments = Url::segments();
-// Returns: ['myapp', 'users']
-
-// Get specific segment
-$segment = Url::segment(0);
-// Returns: 'myapp'
-
-$segment = Url::segment(1);
-// Returns: 'users'
-
-// With default value
-$segment = Url::segment(5, 'default');
-// Returns: 'default' if segment doesn't exist
-```
-
-## Origin & Referer Detection
-
-### Origin Header (CORS)
-
-```php
-// Get origin header
-$origin = Url::origin();
-// Returns: 'https://app.example.com' or null
-
-// Get origin domain
-$domain = Url::originDomain();
-// Returns: 'app.example.com' or null
-
-// Check if origin matches domain
-if (Url::isOriginFrom('app.example.com')) {
-    // Origin is from app.example.com
-}
-
-// Check if same origin
-if (Url::isSameOrigin()) {
-    // Request is from same domain
-}
-```
-
-### Referer Detection
-
-```php
-// Get referer URL
-$referer = Url::referer();
-// Returns: 'https://google.com' or null
-
-// Get referer domain
-$domain = Url::refererDomain();
-// Returns: 'google.com' or null
-
-// Check if referer is from specific domain
-if (Url::isRefererFrom('example.com')) {
-    // Referer is from example.com
-}
-
-// Check if internal referer
-if (Url::isInternalReferer()) {
-    // Referer is from same site
-}
-
-// Get previous URL (alias for referer)
-$previous = Url::previous();
-// or with default
-$previous = Url::previous('/dashboard');
-```
-
-### Source Detection
-
-```php
-// Get source (tries origin first, then referer)
-$source = Url::source();
-$sourceDomain = Url::sourceDomain();
-
-// Check if from allowed domains
-$allowed = ['example.com', 'app.example.com'];
-if (Url::isFromAllowedDomain($allowed)) {
-    // Request is from allowed domain
-}
+// Returns: /products/view?id=5
 ```
 
 ## Request Information
 
 ### HTTP Method
 
+#### `method(): string`
+
+Get the HTTP request method.
+
 ```php
 $method = Url::method();
-// Returns: 'GET', 'POST', 'PUT', 'DELETE', etc.
+// Returns: GET, POST, PUT, DELETE, PATCH, OPTIONS, etc.
 
-// Check method
+// Usage in routing
 if (Url::method() === 'POST') {
-    // Handle POST request
+    // Handle form submission
 }
 ```
 
 ### IP Addresses
 
+#### `serverIp(): string`
+
+Get the server's IP address.
+
 ```php
-// Get server IP
 $serverIp = Url::serverIp();
 // Returns: 192.168.1.1
-
-// Get client IP (with proxy support)
-$clientIp = Url::clientIp();
-// Returns: 203.0.113.195
 ```
 
-### Request Type Detection
+#### `clientIp(): string`
+
+Get the client's IP address (with proxy support).
 
 ```php
-// Check if AJAX request
-if (Url::isAjax()) {
-    // Handle AJAX request
-}
+$clientIp = Url::clientIp();
+// Returns: 123.45.67.89
 
-// Check if mobile device
-if (Url::isMobile()) {
-    // Mobile-specific logic
+// Automatically handles proxies
+// Checks headers in order:
+// - HTTP_CLIENT_IP
+// - HTTP_X_FORWARDED_FOR
+// - HTTP_X_FORWARDED
+// - HTTP_X_CLUSTER_CLIENT_IP
+// - HTTP_FORWARDED_FOR
+// - HTTP_FORWARDED
+// - REMOTE_ADDR
+```
+
+**IP Blocking Example:**
+
+```php
+$blockedIps = ['123.45.67.89', '98.76.54.32'];
+$clientIp = Url::clientIp();
+
+if (in_array($clientIp, $blockedIps)) {
+    http_response_code(403);
+    die('Access denied');
 }
 ```
 
 ### User Agent
 
+#### `userAgent(): string`
+
+Get the user agent string.
+
 ```php
 $userAgent = Url::userAgent();
-// Returns: Mozilla/5.0 (Windows NT 10.0; Win64; x64)...
+// Returns: Mozilla/5.0 (Windows NT 10.0; Win64; x64) ...
+
+// Check for specific browser
+if (str_contains(Url::userAgent(), 'Chrome')) {
+    echo "User is using Chrome";
+}
 ```
 
-### Query String
+### Server Variables
+
+#### `server(?string $key = null, mixed $default = null): mixed`
+
+Get `$_SERVER` variables safely.
 
 ```php
-$query = Url::queryString();
-// Returns: page=1&sort=name
+// Get all server variables
+$allVars = Url::server();
+
+// Get specific variable
+$requestMethod = Url::server('REQUEST_METHOD');
+
+// With default value
+$customHeader = Url::server('HTTP_X_CUSTOM_HEADER', 'default');
 ```
 
-## URL Manipulation
+## URL Parsing and Building
 
 ### Parse URL
 
-```php
-$parts = Url::parse('https://example.com:8080/path?query=value#fragment');
-// Returns:
-// [
-//     'scheme' => 'https',
-//     'host' => 'example.com',
-//     'port' => 8080,
-//     'path' => '/path',
-//     'query' => 'query=value',
-//     'fragment' => 'fragment'
-// ]
+#### `parse(?string $url = null): array`
 
+Parse a URL into components.
+
+```php
 // Parse current URL
 $parts = Url::parse();
+
+// Parse specific URL
+$parts = Url::parse('https://example.com:8080/path?key=value#section');
+
+print_r($parts);
+// Output:
+// Array (
+//     [scheme] => https
+//     [host] => example.com
+//     [port] => 8080
+//     [path] => /path
+//     [query] => key=value
+//     [fragment] => section
+// )
 ```
 
 ### Build URL
+
+#### `build(array $components): string`
+
+Build a URL from components.
 
 ```php
 $url = Url::build([
     'scheme' => 'https',
     'host' => 'example.com',
+    'port' => 8080,
     'path' => '/api/users',
-    'query' => 'page=1'
+    'query' => 'page=1&limit=10',
+    'fragment' => 'top'
 ]);
-// Returns: https://example.com/api/users?page=1
+
+// Returns: https://example.com:8080/api/users?page=1&limit=10#top
 ```
 
-### Trailing Slash Management
+**URL Modification Example:**
 
 ```php
-// Remove trailing slash
-$url = Url::removeTrailingSlash('/path/');
-// Returns: '/path'
+// Parse, modify, and rebuild URL
+$parts = Url::parse('https://example.com/old-path');
+$parts['path'] = '/new-path';
+$parts['query'] = 'updated=true';
 
-// Add trailing slash
-$url = Url::addTrailingSlash('/path');
-// Returns: '/path/'
-
-// Check for trailing slash
-if (Url::hasTrailingSlash('/path/')) {
-    // Has trailing slash
-}
-
-// Redirect without trailing slash (SEO)
-Url::redirectWithoutTrailingSlash();
-
-// Enforce URL standards (called automatically)
-Url::enforce();
+$newUrl = Url::build($parts);
+// Returns: https://example.com/new-path?updated=true
 ```
 
-## Query Parameters
+## Query String Operations
 
-### Add or Update Parameters
+### Get Query String
+
+#### `queryString(): string`
+
+Get the raw query string.
 
 ```php
-// Add query parameters to current URL
-$url = Url::withQuery(['page' => 2, 'sort' => 'date']);
-// Returns: https://example.com/users?page=2&sort=date
+$query = Url::queryString();
+// Returns: category=electronics&page=2&sort=price
+```
+
+### Add/Update Query Parameters
+
+#### `withQuery(array $params, ?string $url = null): string`
+
+Add or update query parameters.
+
+```php
+// Add to current URL
+$url = Url::withQuery(['page' => 2, 'sort' => 'name']);
+// Current: https://example.com/products
+// Returns: https://example.com/products?page=2&sort=name
+
+// Update existing parameters
+$url = Url::withQuery(['page' => 3]);
+// Current: https://example.com/products?page=1&category=books
+// Returns: https://example.com/products?page=3&category=books
 
 // Add to specific URL
-$url = Url::withQuery(['filter' => 'active'], 'https://example.com/users');
-// Returns: https://example.com/users?filter=active
+$url = Url::withQuery(
+    ['utm_source' => 'email'],
+    'https://example.com/landing'
+);
 ```
 
-### Remove Parameters
+### Remove Query Parameters
+
+#### `withoutQuery(array $keys, ?string $url = null): string`
+
+Remove specific query parameters.
 
 ```php
-// Remove query parameters from current URL
+// Remove from current URL
 $url = Url::withoutQuery(['page', 'sort']);
+// Current: https://example.com/products?page=1&sort=name&category=books
+// Returns: https://example.com/products?category=books
 
 // Remove from specific URL
-$url = Url::withoutQuery(['filter'], 'https://example.com/users?filter=active&page=1');
-// Returns: https://example.com/users?page=1
+$cleanUrl = Url::withoutQuery(
+    ['utm_source', 'utm_campaign'],
+    'https://example.com/page?id=5&utm_source=email&utm_campaign=spring'
+);
+// Returns: https://example.com/page?id=5
 ```
 
-## Security Features
-
-### Origin Validation for CORS
+**Pagination Example:**
 
 ```php
-// In your API endpoint
-if (!Url::isOriginFrom('trusted-app.com')) {
-    http_response_code(403);
-    die('Forbidden');
-}
-```
-
-### Referer Validation
-
-```php
-// Check if request came from your site
-if (!Url::isInternalReferer()) {
-    // Possible CSRF attack
-    http_response_code(403);
-    die('Invalid referer');
-}
-```
-
-### Allowed Domain Validation
-
-```php
-$allowedDomains = ['app.example.com', 'admin.example.com'];
-
-if (!Url::isFromAllowedDomain($allowedDomains)) {
-    http_response_code(403);
-    die('Domain not allowed');
+function generatePaginationLinks($currentPage, $totalPages) {
+    $links = [];
+    
+    for ($i = 1; $i <= $totalPages; $i++) {
+        $links[] = [
+            'page' => $i,
+            'url' => Url::withQuery(['page' => $i]),
+            'active' => $i === $currentPage
+        ];
+    }
+    
+    return $links;
 }
 ```
 
 ## URL Pattern Matching
 
+### Match URL Pattern
+
+#### `is(string $pattern): bool`
+
+Check if current URL matches a pattern.
+
 ```php
-// Check if current URL matches pattern
-if (Url::is('admin/*')) {
-    // Current URL starts with /admin/
+// Exact match
+if (Url::is('admin/dashboard')) {
+    echo "On dashboard page";
 }
 
-if (Url::is('users/edit')) {
-    // Exact match
+// Wildcard match
+if (Url::is('products/*')) {
+    echo "On any products page";
 }
 
-// Check multiple patterns
-if (Url::isAny(['admin/*', 'dashboard/*'])) {
-    // Matches any of the patterns
+// Root page
+if (Url::is('')) {
+    echo "On home page";
 }
 ```
 
-## Server Variables
+#### `isAny(array $patterns): bool`
+
+Check if current URL matches any of the given patterns.
 
 ```php
-// Get all server variables
-$server = Url::server();
+if (Url::isAny(['admin/*', 'settings/*'])) {
+    echo "In admin or settings section";
+}
 
-// Get specific variable
-$requestUri = Url::server('REQUEST_URI');
-
-// With default value
-$value = Url::server('CUSTOM_HEADER', 'default');
+// Navigation active state
+$adminActive = Url::isAny(['admin', 'admin/*']);
+$profileActive = Url::isAny(['profile', 'profile/*', 'account/*']);
 ```
 
-## Utility Methods
-
-### Reset Cache
+**Active Menu Example:**
 
 ```php
-// Reset cached values (useful for testing)
-Url::reset();
+function isMenuActive($path) {
+    return Url::is($path) ? 'active' : '';
+}
+
+<nav>
+    <a href="<?= Url::to('home') ?>" class="<?= isMenuActive('') ?>">Home</a>
+    <a href="<?= Url::to('products') ?>" class="<?= isMenuActive('products/*') ?>">Products</a>
+    <a href="<?= Url::to('about') ?>" class="<?= isMenuActive('about') ?>">About</a>
+</nav>
 ```
 
-## API Reference
+## URL Segments
 
-### URL Generation Methods
+### Get Segments
 
-| Method | Description | Returns |
-|--------|-------------|---------|
-| `home()` | Get base URL with scheme and domain | string |
-| `base()` | Get application base URL | string |
-| `to($path)` | Generate full URL from path | string |
-| `current($withQuery)` | Get current URL | string |
-| `full()` | Get current URL with query string | string |
+#### `segments(): array`
 
-### URL Information Methods
-
-| Method | Description | Returns |
-|--------|-------------|---------|
-| `scheme($withSeparator)` | Get request scheme | string |
-| `isSecure()` | Check if HTTPS | bool |
-| `domain()` | Get current domain | string |
-| `uri($withQuery)` | Get URI path | string |
-| `segments()` | Get path segments | array |
-| `segment($index, $default)` | Get specific segment | mixed |
-| `queryString()` | Get query string | string |
-
-### Origin & Referer Methods
-
-| Method | Description | Returns |
-|--------|-------------|---------|
-| `origin($default)` | Get Origin header | string\|null |
-| `originDomain()` | Get origin domain | string\|null |
-| `isOriginFrom($domain)` | Check origin match | bool |
-| `isSameOrigin()` | Check same origin | bool |
-| `referer($default)` | Get Referer header | string\|null |
-| `refererDomain()` | Get referer domain | string\|null |
-| `isRefererFrom($domain)` | Check referer match | bool |
-| `isInternalReferer()` | Check internal referer | bool |
-| `source()` | Get request source | string\|null |
-| `sourceDomain()` | Get source domain | string\|null |
-| `isFromAllowedDomain($domains)` | Validate against allowed domains | bool |
-
-### Request Methods
-
-| Method | Description | Returns |
-|--------|-------------|---------|
-| `method()` | Get HTTP method | string |
-| `clientIp()` | Get client IP | string |
-| `serverIp()` | Get server IP | string |
-| `isAjax()` | Check if AJAX | bool |
-| `isMobile()` | Check if mobile | bool |
-| `userAgent()` | Get user agent | string |
-
-### URL Manipulation Methods
-
-| Method | Description | Returns |
-|--------|-------------|---------|
-| `parse($url)` | Parse URL components | array |
-| `build($components)` | Build URL from components | string |
-| `withQuery($params, $url)` | Add query parameters | string |
-| `withoutQuery($keys, $url)` | Remove query parameters | string |
-
-### Pattern Matching Methods
-
-| Method | Description | Returns |
-|--------|-------------|---------|
-| `is($pattern)` | Check URL pattern | bool |
-| `isAny($patterns)` | Check multiple patterns | bool |
-
-## Examples
-
-### Example 1: API Endpoint with CORS Check
+Get URL path segments as an array.
 
 ```php
-use Webrium\Url;
+// URL: https://example.com/admin/users/edit/123
+$segments = Url::segments();
+// Returns: ['admin', 'users', 'edit', '123']
 
-// Check if request is from allowed origin
-$allowedOrigins = ['https://app.example.com', 'https://admin.example.com'];
+// URL: https://example.com/
+$segments = Url::segments();
+// Returns: []
+```
 
-$originDomain = Url::originDomain();
-if ($originDomain && !in_array(Url::origin(), $allowedOrigins)) {
+#### `segment(int $index, mixed $default = null): mixed`
+
+Get a specific segment by index (0-based).
+
+```php
+// URL: https://example.com/products/view/42
+$section = Url::segment(0);      // "products"
+$action = Url::segment(1);       // "view"
+$id = Url::segment(2);           // "42"
+$notExist = Url::segment(3, 0);  // 0 (default value)
+```
+
+**Dynamic Routing Example:**
+
+```php
+function handleRequest() {
+    $controller = Url::segment(0, 'home');
+    $action = Url::segment(1, 'index');
+    $id = Url::segment(2);
+    
+    $controllerClass = ucfirst($controller) . 'Controller';
+    $actionMethod = $action . 'Action';
+    
+    if (class_exists($controllerClass)) {
+        $instance = new $controllerClass();
+        if (method_exists($instance, $actionMethod)) {
+            $instance->$actionMethod($id);
+        }
+    }
+}
+```
+
+## Origin and Referer
+
+### Referer Information
+
+#### `referer(?string $default = null): ?string`
+
+Get the referer URL (the page that linked to the current page).
+
+```php
+$referer = Url::referer();
+// Returns: https://google.com/search?q=example or null
+
+// With default
+$referer = Url::referer(Url::home());
+```
+
+#### `previous(?string $default = null): string`
+
+Get the previous URL (alias for referer with default to base URL).
+
+```php
+$previousUrl = Url::previous();
+// Use for "back" buttons
+
+// Redirect back example
+redirect(Url::previous());
+```
+
+#### `refererDomain(): ?string`
+
+Get the referer domain without scheme and path.
+
+```php
+$domain = Url::refererDomain();
+// Referer: https://google.com/search?q=example
+// Returns: google.com
+```
+
+#### `isRefererFrom(string $domain): bool`
+
+Check if referer matches a specific domain.
+
+```php
+if (Url::isRefererFrom('google.com')) {
+    echo "User came from Google";
+}
+
+// Analytics example
+$source = match(true) {
+    Url::isRefererFrom('google.com') => 'Google',
+    Url::isRefererFrom('facebook.com') => 'Facebook',
+    Url::isRefererFrom('twitter.com') => 'Twitter',
+    default => 'Direct'
+};
+```
+
+#### `isInternalReferer(): bool`
+
+Check if referer is from the same domain.
+
+```php
+if (Url::isInternalReferer()) {
+    echo "User navigated from within the site";
+} else {
+    echo "User came from external source";
+}
+
+// Track external traffic
+if (!Url::isInternalReferer()) {
+    logExternalVisit(Url::referer());
+}
+```
+
+### Origin Information (CORS)
+
+#### `origin(?string $default = null): ?string`
+
+Get the Origin header (used in CORS requests).
+
+```php
+$origin = Url::origin();
+// Returns: https://api.example.com or null
+```
+
+#### `originDomain(): ?string`
+
+Get the origin domain.
+
+```php
+$domain = Url::originDomain();
+// Returns: api.example.com
+```
+
+#### `isOriginFrom(string $domain): bool`
+
+Check if origin matches a specific domain.
+
+```php
+if (Url::isOriginFrom('api.example.com')) {
+    echo "Request from authorized API domain";
+}
+```
+
+#### `isSameOrigin(): bool`
+
+Check if origin is from the current domain.
+
+```php
+if (!Url::isSameOrigin()) {
+    echo "Cross-origin request detected";
+}
+```
+
+### Source Information
+
+#### `source(): ?string`
+
+Get request source URL (tries origin first, then referer).
+
+```php
+$source = Url::source();
+// Useful for logging where requests come from
+```
+
+#### `sourceDomain(): ?string`
+
+Get request source domain.
+
+```php
+$domain = Url::sourceDomain();
+```
+
+#### `isFromAllowedDomain(array $allowedDomains): bool`
+
+Check if request is from an allowed domain.
+
+```php
+$allowedDomains = ['example.com', 'api.example.com', 'partner.com'];
+
+if (Url::isFromAllowedDomain($allowedDomains)) {
+    // Process request
+} else {
     http_response_code(403);
-    die(json_encode(['error' => 'Origin not allowed']));
-}
-
-// Process request
-echo json_encode(['status' => 'success']);
-```
-
-### Example 2: Pagination with Query Parameters
-
-```php
-$currentPage = $_GET['page'] ?? 1;
-$nextPage = $currentPage + 1;
-$prevPage = $currentPage - 1;
-
-// Generate pagination URLs
-$nextUrl = Url::withQuery(['page' => $nextPage]);
-$prevUrl = Url::withQuery(['page' => $prevPage]);
-
-echo "<a href='{$prevUrl}'>Previous</a>";
-echo "<a href='{$nextUrl}'>Next</a>";
-```
-
-### Example 3: Mobile Detection Redirect
-
-```php
-if (Url::isMobile() && !Url::is('mobile/*')) {
-    header('Location: ' . Url::to('mobile/home'));
-    exit;
+    die('Access denied');
 }
 ```
 
-### Example 4: Security - Internal Referer Check
+## Security Features
+
+### CORS Protection Example
 
 ```php
-// Protect form submission
-if (Url::method() === 'POST') {
-    if (!Url::isInternalReferer()) {
+function checkCorsOrigin() {
+    $allowedOrigins = [
+        'https://app.example.com',
+        'https://mobile.example.com'
+    ];
+    
+    $origin = Url::origin();
+    
+    if ($origin && !in_array($origin, $allowedOrigins)) {
         http_response_code(403);
-        die('Invalid form submission');
+        die('CORS policy: Origin not allowed');
+    }
+}
+```
+
+### Hotlink Protection
+
+```php
+function protectImages() {
+    if (!Url::isInternalReferer() && Url::referer() !== null) {
+        // External site is linking to our images
+        header('HTTP/1.1 403 Forbidden');
+        exit('Hotlinking not allowed');
+    }
+}
+```
+
+### CSRF Token Validation
+
+```php
+function validateRequest() {
+    // Only check CSRF for same-origin requests
+    if (Url::isSameOrigin() && Url::method() === 'POST') {
+        $token = $_POST['csrf_token'] ?? '';
+        
+        if (!validateCsrfToken($token)) {
+            http_response_code(403);
+            die('CSRF validation failed');
+        }
+    }
+}
+```
+
+## Mobile and AJAX Detection
+
+### Mobile Detection
+
+#### `isMobile(): bool`
+
+Detect if request is from a mobile device.
+
+```php
+if (Url::isMobile()) {
+    // Serve mobile-optimized version
+    include 'mobile/index.php';
+} else {
+    // Serve desktop version
+    include 'desktop/index.php';
+}
+
+// Responsive image serving
+$imageSize = Url::isMobile() ? 'small' : 'large';
+$imagePath = "/images/banner-{$imageSize}.jpg";
+```
+
+**Detects:**
+- Mobile
+- Android
+- iPhone/iPad/iPod
+- BlackBerry
+- Windows Mobile
+- Opera Mini
+
+### AJAX Detection
+
+#### `isAjax(): bool`
+
+Check if request is an AJAX request.
+
+```php
+if (Url::isAjax()) {
+    // Return JSON response
+    header('Content-Type: application/json');
+    echo json_encode(['status' => 'success', 'data' => $data]);
+} else {
+    // Return HTML page
+    include 'template.php';
+}
+```
+
+**AJAX Handler Example:**
+
+```php
+function handleRequest() {
+    $data = processRequest();
+    
+    if (Url::isAjax()) {
+        // AJAX request - return JSON
+        echo json_encode($data);
+    } else {
+        // Normal request - return HTML
+        renderView('page', $data);
+    }
+}
+```
+
+## SEO Features
+
+### Trailing Slash Management
+
+#### `hasTrailingSlash(string $value): bool`
+
+Check if a string has a trailing slash.
+
+```php
+$hasSlash = Url::hasTrailingSlash('/products/');  // true
+$hasSlash = Url::hasTrailingSlash('/products');   // false
+```
+
+#### `addTrailingSlash(string $value): string`
+
+Add trailing slash to a string.
+
+```php
+$url = Url::addTrailingSlash('/products');
+// Returns: /products/
+```
+
+#### `removeTrailingSlash(string $value): string`
+
+Remove trailing slash from a string.
+
+```php
+$url = Url::removeTrailingSlash('/products/');
+// Returns: /products
+```
+
+#### `redirectWithoutTrailingSlash(int $statusCode = 301): void`
+
+Redirect to URL without trailing slash (SEO friendly).
+
+```php
+// In your bootstrap/index.php
+Url::redirectWithoutTrailingSlash(301);
+
+// This will automatically redirect:
+// /products/ -> /products
+// /about/    -> /about
+```
+
+#### `enforce(): void`
+
+Enforce URL standards (removes trailing slashes).
+
+```php
+// In App initialization
+Url::enforce();
+
+// This is called automatically by App::initialize()
+```
+
+**Why Remove Trailing Slashes?**
+- Prevents duplicate content issues for SEO
+- Ensures consistent URLs
+- Better for analytics tracking
+
+## Complete Examples
+
+### Advanced Routing System
+
+```php
+class Router {
+    public function route() {
+        $path = Url::uri();
+        $method = Url::method();
+        
+        // Match routes
+        if (Url::is('api/*') && Url::isAjax()) {
+            $this->handleApiRequest();
+        } elseif (Url::is('admin/*')) {
+            $this->handleAdminRequest();
+        } else {
+            $this->handlePublicRequest();
+        }
     }
     
-    // Process form
+    private function handleApiRequest() {
+        $endpoint = Url::segment(1);
+        $id = Url::segment(2);
+        
+        // Validate origin for API
+        if (!Url::isSameOrigin()) {
+            http_response_code(403);
+            echo json_encode(['error' => 'CORS not allowed']);
+            return;
+        }
+        
+        // Route to API controller
+        $controller = "Api\\" . ucfirst($endpoint) . "Controller";
+        // ... handle request
+    }
 }
 ```
 
-## Notes
+### Analytics Tracker
 
-- The `Url` class uses static methods for ease of use throughout your application
-- URL parsing and generation is cached for performance
-- The class automatically handles proxy headers for accurate IP detection
-- Trailing slash enforcement is applied automatically via `Url::enforce()`
-- All domain comparisons normalize by removing `www.` prefix
+```php
+class Analytics {
+    public function trackVisit() {
+        $data = [
+            'url' => Url::full(),
+            'path' => Url::uri(),
+            'method' => Url::method(),
+            'referer' => Url::referer(),
+            'source_domain' => Url::sourceDomain(),
+            'is_internal' => Url::isInternalReferer(),
+            'is_mobile' => Url::isMobile(),
+            'is_ajax' => Url::isAjax(),
+            'is_secure' => Url::isSecure(),
+            'ip' => Url::clientIp(),
+            'user_agent' => Url::userAgent(),
+            'timestamp' => time()
+        ];
+        
+        // Save to database or analytics service
+        $this->saveAnalytics($data);
+    }
+    
+    public function getTrafficSources() {
+        $referer = Url::refererDomain();
+        
+        return match(true) {
+            $referer === null => 'Direct',
+            Url::isInternalReferer() => 'Internal',
+            str_contains($referer, 'google') => 'Google',
+            str_contains($referer, 'facebook') => 'Facebook',
+            str_contains($referer, 'twitter') => 'Twitter',
+            default => 'Other: ' . $referer
+        };
+    }
+}
+```
+
+### URL Builder Helper
+
+```php
+class UrlBuilder {
+    public static function pagination($page, $perPage = 10) {
+        return Url::withQuery([
+            'page' => $page,
+            'per_page' => $perPage
+        ]);
+    }
+    
+    public static function filter(array $filters) {
+        return Url::withQuery($filters);
+    }
+    
+    public static function sort($field, $direction = 'asc') {
+        return Url::withQuery([
+            'sort' => $field,
+            'order' => $direction
+        ]);
+    }
+    
+    public static function cleanUrl() {
+        // Remove all tracking parameters
+        return Url::withoutQuery([
+            'utm_source',
+            'utm_medium',
+            'utm_campaign',
+            'fbclid',
+            'gclid'
+        ]);
+    }
+    
+    public static function canonical() {
+        // Get clean URL for canonical tag
+        $parts = Url::parse();
+        unset($parts['query']);
+        unset($parts['fragment']);
+        
+        return Url::build($parts);
+    }
+}
+```
+
+### Security Middleware
+
+```php
+class SecurityMiddleware {
+    public function handle() {
+        $this->enforceHttps();
+        $this->validateOrigin();
+        $this->blockIps();
+        $this->preventHotlinking();
+    }
+    
+    private function enforceHttps() {
+        if (!Url::isSecure() && App::env('FORCE_HTTPS')) {
+            $secureUrl = str_replace('http://', 'https://', Url::full());
+            redirect($secureUrl, 301);
+        }
+    }
+    
+    private function validateOrigin() {
+        $allowedDomains = ['example.com', 'api.example.com'];
+        
+        if (Url::isAjax() && !Url::isFromAllowedDomain($allowedDomains)) {
+            http_response_code(403);
+            die('Access denied');
+        }
+    }
+    
+    private function blockIps() {
+        $blockedIps = ['123.45.67.89'];
+        
+        if (in_array(Url::clientIp(), $blockedIps)) {
+            http_response_code(403);
+            die('Your IP has been blocked');
+        }
+    }
+    
+    private function preventHotlinking() {
+        $uri = Url::uri();
+        
+        if (preg_match('/\.(jpg|jpeg|png|gif)$/i', $uri)) {
+            if (!Url::isInternalReferer() && Url::referer() !== null) {
+                http_response_code(403);
+                die('Hotlinking not allowed');
+            }
+        }
+    }
+}
+```
+
+### Breadcrumb Generator
+
+```php
+class Breadcrumb {
+    public static function generate() {
+        $segments = Url::segments();
+        $breadcrumbs = [
+            ['title' => 'Home', 'url' => Url::base()]
+        ];
+        
+        $path = '';
+        foreach ($segments as $segment) {
+            $path .= '/' . $segment;
+            $breadcrumbs[] = [
+                'title' => ucfirst($segment),
+                'url' => Url::to($path)
+            ];
+        }
+        
+        return $breadcrumbs;
+    }
+    
+    public static function render() {
+        $breadcrumbs = self::generate();
+        $html = '<nav aria-label="breadcrumb"><ol class="breadcrumb">';
+        
+        foreach ($breadcrumbs as $i => $crumb) {
+            $isLast = $i === count($breadcrumbs) - 1;
+            
+            if ($isLast) {
+                $html .= '<li class="breadcrumb-item active">' . $crumb['title'] . '</li>';
+            } else {
+                $html .= '<li class="breadcrumb-item"><a href="' . $crumb['url'] . '">' . $crumb['title'] . '</a></li>';
+            }
+        }
+        
+        $html .= '</ol></nav>';
+        return $html;
+    }
+}
+```
 
 ## Best Practices
 
-1. **Use `Url::to()` for all internal links** to ensure consistency
-2. **Validate origins** for API endpoints that accept cross-origin requests
-3. **Check referer** for form submissions to prevent CSRF
-4. **Use `clientIp()`** instead of `$_SERVER['REMOTE_ADDR']` for proxy support
-5. **Leverage `isAjax()`** to return appropriate responses
-6. **Use pattern matching** for route-specific logic without coupling to routing system
+### 1. Always Use URL Helpers
+
+```php
+// ❌ BAD - Hardcoded URLs
+<a href="https://example.com/products">Products</a>
+<img src="https://example.com/images/logo.png">
+
+// ✓ GOOD - Dynamic URLs
+<a href="<?= Url::to('products') ?>">Products</a>
+<img src="<?= Url::to('images/logo.png') ?>">
+```
+
+### 2. Check Request Type
+
+```php
+// ❌ BAD - Assuming POST
+$data = $_POST['data'];
+
+// ✓ GOOD - Verify method
+if (Url::method() === 'POST') {
+    $data = $_POST['data'];
+}
+```
+
+### 3. Validate Origins
+
+```php
+// ❌ BAD - Trusting all requests
+processApiRequest();
+
+// ✓ GOOD - Validate origin
+if (Url::isSameOrigin() || Url::isFromAllowedDomain($whitelist)) {
+    processApiRequest();
+}
+```
+
+### 4. Use Timing-Safe IP Checks
+
+```php
+// ✓ GOOD - Get real client IP (handles proxies)
+$clientIp = Url::clientIp();
+```
+
+### 5. Clean URLs for Analytics
+
+```php
+// Remove tracking parameters for clean canonical URLs
+$canonicalUrl = Url::withoutQuery([
+    'utm_source', 'utm_medium', 'utm_campaign',
+    'fbclid', 'gclid'
+]);
+```
+
+## PHP Version Compatibility
+
+The Url class is **fully compatible with PHP 8.0 and higher**, including:
+- PHP 8.0+
+- PHP 8.1+
+- PHP 8.2+
+- PHP 8.3+
+
+**Uses PHP 8 features:**
+- Match expressions
+- Named parameters
+- Null-safe operators
+
+## Requirements
+
+- Part of the Webrium framework
+- PHP 8.0 or higher
+- Webrium\App class for some methods
+
+## Performance Notes
+
+- Base URL is cached after first generation
+- Parsed URLs are cached to avoid repeated parsing
+- Use `Url::reset()` for testing to clear caches
+
+## Security Considerations
+
+1. **Always validate origins** for AJAX/API requests
+2. **Use `clientIp()`** instead of direct `$_SERVER['REMOTE_ADDR']` to handle proxies
+3. **Check `isSecure()`** before handling sensitive data
+4. **Validate referer** for form submissions to prevent CSRF
+5. **Never trust user input** from URL segments
+
+## License
+
+Part of the Webrium framework.
+
+## Contributing
+
+This is a framework component. For bug reports or feature requests, please contact the Webrium framework maintainers.
