@@ -1,4 +1,3 @@
-# Upload
 
 A lightweight, fluent PHP class for handling single and multiple file uploads securely.
 
