@@ -10,5 +10,3 @@ Welcome to the Webrium Core wiki!
 * [*Route](https://github.com/webrium/core/wiki/route)
 * [*Hash Class Documentation](https://github.com/webrium/core/wiki/Hash-Class-Documentation)
 
-* [Session Class Documentation](https://github.com/webrium/core/wiki/Session-Class-Documentation)
-* [Email Documentation](https://github.com/webrium/core/wiki/Email-Documentation)
