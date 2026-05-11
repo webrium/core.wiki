@@ -6,6 +6,7 @@ Welcome to the Webrium Core wiki!
 * [*Validator](https://github.com/webrium/core/wiki/From-Validator)
 * [*JWT (JSON Web Token) Documentation](https://github.com/webrium/core/wiki/JWT-Documentation)
 * [*Upload](https://github.com/webrium/core/wiki/Upload)
+* [*HTTPClient](https://github.com/webrium/core/wiki/http-client)
 
 * [Route Class Documentation](https://github.com/webrium/core/wiki/Route-Class-Documentation)
 * [Session Class Documentation](https://github.com/webrium/core/wiki/Session-Class-Documentation)
