@@ -1,931 +1,432 @@
-# Webrium Hash
+# Hash
 
-A comprehensive and secure hashing utility class for the Webrium framework. This class provides secure password hashing, verification, HMAC generation, token generation, and various cryptographic hashing functions for different use cases.
+The `Hash` class provides a comprehensive set of hashing utilities for Webrium applications. It covers secure password hashing and verification, general-purpose data hashing, HMAC generation, token and UUID generation, and data integrity checksums.
 
-## Features
-
-- **Secure Password Hashing**: bcrypt, Argon2i, Argon2id algorithms
-- **Password Verification**: Safe password checking with timing-attack protection
-- **Automatic Rehashing**: Update old hashes to newer, more secure algorithms
-- **General-Purpose Hashing**: MD5, SHA-1, SHA-256, SHA-512, and more
-- **HMAC Support**: Generate and verify keyed-hash message authentication codes
-- **Token Generation**: Create secure random tokens and UUIDs
-- **File Hashing**: Calculate checksums for files
-- **Timing-Safe Comparison**: Prevent timing attacks on hash comparison
-- **No Installation Required**: Part of the Webrium framework
+---
 
 ## Table of Contents
 
 - [Password Hashing](#password-hashing)
-- [Password Verification](#password-verification)
-- [General Hashing](#general-hashing)
-- [HMAC Operations](#hmac-operations)
-- [Token Generation](#token-generation)
+  - [make()](#make)
+  - [check()](#check)
+  - [checkAndRehash()](#checkandrehash)
+  - [needsRehash()](#needsrehash)
+  - [info() & getAlgorithm()](#info--getalgorithm)
+- [Algorithm Shortcuts](#algorithm-shortcuts)
+  - [bcrypt()](#bcrypt)
+  - [argon2i()](#argon2i)
+  - [argon2id()](#argon2id)
+- [General-Purpose Hashing](#general-purpose-hashing)
+  - [digest()](#digest)
+  - [md5, sha1, sha256, sha512](#md5-sha1-sha256-sha512)
+- [HMAC](#hmac)
+- [Timing-Safe Comparison](#timing-safe-comparison)
+- [Tokens & Random Values](#tokens--random-values)
+  - [token()](#token)
+  - [random()](#random)
+  - [unique()](#unique)
+  - [uuid()](#uuid)
 - [File Hashing](#file-hashing)
-- [Utility Methods](#utility-methods)
-- [Security Best Practices](#security-best-practices)
+- [Salted & Peppered Hashing](#salted--peppered-hashing)
+- [Checksums](#checksums)
+- [Algorithm Support](#algorithm-support)
+- [API Reference](#api-reference)
+
+---
 
 ## Password Hashing
 
-### Basic Password Hashing
+These methods use PHP's built-in `password_hash` / `password_verify` functions and are designed for safely storing user passwords.
 
-#### `make(string $password, $algorithm = PASSWORD_DEFAULT, array $options = []): string`
+### make()
 
-Hash a password using a secure algorithm.
+Hash a password using a secure algorithm. Defaults to `PASSWORD_DEFAULT` (currently bcrypt).
 
 ```php
 use Webrium\Hash;
 
-// Using default algorithm (recommended)
-$hash = Hash::make('user_password');
-
-// Specify bcrypt explicitly
-$hash = Hash::make('user_password', PASSWORD_BCRYPT);
-
-// Using Argon2i
-$hash = Hash::make('user_password', PASSWORD_ARGON2I);
-
-// Using Argon2id (most secure, if available)
-$hash = Hash::make('user_password', PASSWORD_ARGON2ID);
+$hash = Hash::make('my-secret-password');
+// "$2y$10$..."
 ```
 
-### Algorithm-Specific Methods
-
-#### `bcrypt(string $password, int $cost = 10): string`
-
-Create a bcrypt hash with custom cost parameter.
-
+**Using bcrypt with a custom cost:**
 ```php
-// Default cost (10)
-$hash = Hash::bcrypt('user_password');
-
-// Higher security (slower, more secure)
-$hash = Hash::bcrypt('user_password', 12);
-
-// Lower cost for testing (faster, less secure)
-$hash = Hash::bcrypt('user_password', 8);
+$hash = Hash::make('my-secret-password', PASSWORD_BCRYPT, ['cost' => 12]);
 ```
 
-**Cost Parameter:**
-- Range: 4-31
-- Default: 10
-- Higher cost = more secure but slower
-- Each increment doubles the computation time
+**Using Argon2id:**
+```php
+$hash = Hash::make('my-secret-password', PASSWORD_ARGON2ID);
+```
 
-#### `argon2i(string $password, int $memoryCost = 65536, int $timeCost = 4, int $threads = 1): string`
+> Defaults per algorithm:
+> - **bcrypt** — cost: `10`
+> - **argon2i / argon2id** — memory: `65536 KiB`, time: `4`, threads: `1`
 
-Create an Argon2i hash with custom parameters.
+---
+
+### check()
+
+Verify a plain-text password against a stored hash.
 
 ```php
-// Default parameters
-$hash = Hash::argon2i('user_password');
+$valid = Hash::check('my-secret-password', $hash);
 
-// Custom parameters for higher security
-$hash = Hash::argon2i('user_password', 
-    memoryCost: 131072,  // 128 MB
+if ($valid) {
+    // Password is correct
+}
+```
+
+Returns `false` immediately if the hash string is empty.
+
+---
+
+### checkAndRehash()
+
+Verify a password and, if the stored hash uses outdated settings, return a fresh hash in one step. Useful during login flows when you want to transparently upgrade stored hashes.
+
+```php
+$result = Hash::checkAndRehash('my-secret-password', $storedHash);
+
+if ($result['verified']) {
+    // Password is correct
+
+    if ($result['hash'] !== null) {
+        // Hash was outdated — save the new hash to the database
+        $user->password = $result['hash'];
+        $user->save();
+    }
+}
+```
+
+**Return value:**
+
+| Key | Type | Description |
+|---|---|---|
+| `verified` | `bool` | Whether the password matched |
+| `hash` | `string\|null` | New hash if rehashing was needed, otherwise `null` |
+
+---
+
+### needsRehash()
+
+Check whether a stored hash needs to be upgraded (e.g. cost factor changed).
+
+```php
+if (Hash::needsRehash($storedHash)) {
+    $newHash = Hash::make($plainPassword);
+    // save $newHash
+}
+```
+
+---
+
+### info() & getAlgorithm()
+
+Inspect a stored hash to find out which algorithm and options were used.
+
+```php
+$info = Hash::info($hash);
+// [
+//   'algo'     => 1,
+//   'algoName' => 'bcrypt',
+//   'options'  => ['cost' => 10],
+// ]
+
+$algoName = Hash::getAlgorithm($hash);
+// 'bcrypt' | 'argon2i' | 'argon2id' | 'unknown'
+```
+
+---
+
+## Algorithm Shortcuts
+
+Convenience wrappers when you need a specific algorithm or want to set custom parameters explicitly.
+
+### bcrypt()
+
+```php
+$hash = Hash::bcrypt('my-password');
+
+// With custom cost (4–31)
+$hash = Hash::bcrypt('my-password', cost: 12);
+```
+
+### argon2i()
+
+```php
+$hash = Hash::argon2i('my-password');
+
+// With custom parameters
+$hash = Hash::argon2i(
+    password: 'my-password',
+    memoryCost: 131072, // KiB
     timeCost: 6,
     threads: 2
 );
-
-// Lower resources for development
-$hash = Hash::argon2i('user_password',
-    memoryCost: 32768,   // 32 MB
-    timeCost: 2,
-    threads: 1
-);
 ```
 
-#### `argon2id(string $password, int $memoryCost = 65536, int $timeCost = 4, int $threads = 1): string`
-
-Create an Argon2id hash (recommended for new applications).
+### argon2id()
 
 ```php
-// Argon2id is the most secure option
-$hash = Hash::argon2id('user_password');
+$hash = Hash::argon2id('my-password');
 
-// High-security configuration
-$hash = Hash::argon2id('user_password',
-    memoryCost: 262144,  // 256 MB
-    timeCost: 8,
-    threads: 4
-);
+// With custom parameters
+$hash = Hash::argon2id('my-password', memoryCost: 131072, timeCost: 6);
 ```
 
-**Argon2 Parameters:**
-- **memoryCost**: Memory in KiB (higher = more secure)
-- **timeCost**: Number of iterations (higher = more secure)
-- **threads**: Parallel threads (affects performance)
+> `argon2id` is the recommended Argon2 variant for most use cases as it provides resistance against both side-channel and GPU attacks.
 
-## Password Verification
+---
 
-### Basic Verification
+## General-Purpose Hashing
 
-#### `check(string $password, string $hash): bool`
+These methods hash arbitrary data (strings, tokens, identifiers) — **not** passwords. Do not use them to store passwords.
 
-Verify a password against a hash.
+### digest()
+
+Hash any string with a specified algorithm:
 
 ```php
-$hash = Hash::make('secret123');
-
-// Correct password
-if (Hash::check('secret123', $hash)) {
-    echo "Password is correct!";
-}
-
-// Wrong password
-if (!Hash::check('wrong_password', $hash)) {
-    echo "Invalid password!";
-}
+$hash = Hash::digest('some data');                  // sha256 by default
+$hash = Hash::digest('some data', 'sha512');
+$hash = Hash::digest('some data', 'sha256', true);  // binary output
 ```
 
-### Verification with Rehashing
+### md5, sha1, sha256, sha512
 
-#### `checkAndRehash(string $password, string $hash, $algorithm = PASSWORD_DEFAULT, array $options = []): array`
-
-Verify password and rehash if security standards have changed.
-
-```php
-$storedHash = '$2y$10$...'; // Old bcrypt hash
-
-$result = Hash::checkAndRehash('user_password', $storedHash);
-
-if ($result['verified']) {
-    echo "Password is correct!";
-    
-    // Check if rehashing was needed
-    if ($result['hash'] !== null) {
-        // Update the hash in your database
-        $newHash = $result['hash'];
-        // updateUserHash($userId, $newHash);
-        echo "Hash updated to newer algorithm!";
-    }
-}
-```
-
-**Use Case Example:**
-
-```php
-function loginUser($username, $password) {
-    $user = getUserFromDatabase($username);
-    
-    $result = Hash::checkAndRehash($password, $user['password_hash']);
-    
-    if (!$result['verified']) {
-        return ['success' => false, 'message' => 'Invalid credentials'];
-    }
-    
-    // Update hash if needed
-    if ($result['hash'] !== null) {
-        updateUserPassword($user['id'], $result['hash']);
-    }
-    
-    return ['success' => true, 'user' => $user];
-}
-```
-
-### Check if Rehashing is Needed
-
-#### `needsRehash(string $hash, $algorithm = PASSWORD_DEFAULT, array $options = []): bool`
-
-Check if a hash needs to be updated.
-
-```php
-$hash = '$2y$10$...'; // Old hash
-
-if (Hash::needsRehash($hash)) {
-    echo "This hash should be updated on next login";
-}
-
-// Check against specific algorithm
-if (Hash::needsRehash($hash, PASSWORD_ARGON2ID)) {
-    echo "Hash should be upgraded to Argon2id";
-}
-```
-
-### Hash Information
-
-#### `info(string $hash): array`
-
-Get information about a password hash.
-
-```php
-$hash = Hash::make('password');
-$info = Hash::info($hash);
-
-print_r($info);
-// Output:
-// Array (
-//     [algo] => 1 (or 2 for Argon2i, 3 for Argon2id)
-//     [algoName] => bcrypt (or argon2i, argon2id)
-//     [options] => Array (...)
-// )
-```
-
-#### `getAlgorithm(string $hash): ?string`
-
-Get the algorithm name from a hash.
-
-```php
-$hash = Hash::bcrypt('password');
-echo Hash::getAlgorithm($hash); // "bcrypt"
-
-$hash = Hash::argon2id('password');
-echo Hash::getAlgorithm($hash); // "argon2id"
-```
-
-## General Hashing
-
-### Multi-Purpose Hash Methods
-
-#### `digest(string $data, string $algorithm = 'sha256', bool $binary = false): string`
-
-Create a hash using any supported algorithm.
-
-```php
-// SHA-256 (default)
-$hash = Hash::digest('data to hash');
-
-// MD5
-$hash = Hash::digest('data to hash', 'md5');
-
-// SHA-512
-$hash = Hash::digest('data to hash', 'sha512');
-
-// Binary output
-$binaryHash = Hash::digest('data to hash', 'sha256', binary: true);
-```
-
-### Specific Hash Algorithms
-
-#### `md5(string $data, bool $binary = false): string`
-
-Create an MD5 hash (not recommended for security-critical applications).
+Shorthand methods for common algorithms:
 
 ```php
 $hash = Hash::md5('data');
-// Output: 8d777f385d3dfec8815d20f7496026dc
-```
-
-#### `sha1(string $data, bool $binary = false): string`
-
-Create a SHA-1 hash.
-
-```php
 $hash = Hash::sha1('data');
-// Output: a17c9aaa61e80a1bf71d0d850af4e5baa9800bbd
-```
-
-#### `sha256(string $data, bool $binary = false): string`
-
-Create a SHA-256 hash (recommended for general hashing).
-
-```php
 $hash = Hash::sha256('data');
-// Output: 3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7
-```
-
-#### `sha512(string $data, bool $binary = false): string`
-
-Create a SHA-512 hash.
-
-```php
 $hash = Hash::sha512('data');
-// Output: 77c7ce9a5d86bb386d443bb96390faa120633158...
+
+// Binary output
+$hash = Hash::sha256('data', binary: true);
 ```
 
-### Salted Hashing
+> **Security note:** MD5 and SHA-1 are cryptographically broken and should not be used for security-sensitive operations. Prefer SHA-256 or SHA-512 for integrity checks, and `Hash::make()` for passwords.
 
-#### `salted(string $data, string $salt, string $algorithm = 'sha256'): string`
+---
 
-Create a hash with a salt (for non-password data).
+## HMAC
 
+An HMAC (Hash-based Message Authentication Code) ties a hash to a secret key, allowing you to verify both data integrity and authenticity.
+
+**Generate an HMAC:**
 ```php
-$data = 'user@example.com';
-$salt = 'random_salt_12345';
+$hmac = Hash::hmac('message data', 'secret-key');
 
-$hash = Hash::salted($data, $salt);
-// Use for creating deterministic identifiers
+// Custom algorithm
+$hmac = Hash::hmac('message data', 'secret-key', 'sha512');
 ```
 
-### Peppered Hashing
-
-#### `peppered(string $data, string $pepper, string $algorithm = 'sha256'): string`
-
-Create a hash with an application-wide secret.
-
+**Verify an HMAC:**
 ```php
-$appSecret = 'my_application_secret_key';
-$data = 'sensitive_data';
+$valid = Hash::verifyHmac('message data', $receivedHmac, 'secret-key');
 
-$hash = Hash::peppered($data, $appSecret);
-// Adds extra security layer with application secret
-```
-
-## HMAC Operations
-
-### Generate HMAC
-
-#### `hmac(string $data, string $key, string $algorithm = 'sha256', bool $binary = false): string`
-
-Generate a keyed-hash message authentication code.
-
-```php
-$data = 'important message';
-$secretKey = 'my_secret_key';
-
-$hmac = Hash::hmac($data, $secretKey);
-
-// Using different algorithm
-$hmac = Hash::hmac($data, $secretKey, 'sha512');
-```
-
-**Use Cases:**
-- API request signing
-- Message authentication
-- Data integrity verification
-
-### Verify HMAC
-
-#### `verifyHmac(string $data, string $hmac, string $key, string $algorithm = 'sha256'): bool`
-
-Verify an HMAC.
-
-```php
-$data = 'important message';
-$secretKey = 'my_secret_key';
-$receivedHmac = 'hmac_from_client';
-
-if (Hash::verifyHmac($data, $receivedHmac, $secretKey)) {
-    echo "HMAC is valid - message is authentic";
-} else {
-    echo "HMAC verification failed - message may be tampered";
+if ($valid) {
+    // Data is authentic and unmodified
 }
 ```
 
-**API Signature Example:**
+Verification uses timing-safe comparison internally to prevent timing attacks.
+
+---
+
+## Timing-Safe Comparison
+
+When comparing hashes or tokens, always use `Hash::equals()` instead of `===` to prevent timing-based attacks:
 
 ```php
-function signApiRequest($payload, $apiKey) {
-    $data = json_encode($payload);
-    $signature = Hash::hmac($data, $apiKey);
-    
-    return [
-        'payload' => $payload,
-        'signature' => $signature
-    ];
-}
-
-function verifyApiRequest($request, $apiKey) {
-    $data = json_encode($request['payload']);
-    return Hash::verifyHmac($data, $request['signature'], $apiKey);
-}
+$valid = Hash::equals($knownHash, $userProvidedHash);
 ```
 
-## Token Generation
+This wraps PHP's `hash_equals()`.
 
-### Random Token
+---
 
-#### `token(int $length = 32): string`
+## Tokens & Random Values
 
-Generate a secure random token (URL-safe).
+### token()
+
+Generate a cryptographically secure, URL-safe hex token. Suitable for password reset links, API keys, and CSRF tokens.
 
 ```php
-// Default 32-character token
-$token = Hash::token();
-// Output: a4f8c9d2b1e6f3a8c9d2b1e6f3a8c9d2
-
-// Custom length
-$token = Hash::token(64);
-$shortToken = Hash::token(16);
+$token = Hash::token();       // 32 characters by default
+$token = Hash::token(64);     // 64 characters
 ```
 
-**Use Cases:**
-- Session tokens
-- API keys
-- Password reset tokens
-- CSRF tokens
+### random()
 
-### Random Hash
-
-#### `random(int $length = 32, string $algorithm = 'sha256'): string`
-
-Generate a random hash.
+Generate a random hash of a specific length using any algorithm:
 
 ```php
-$randomHash = Hash::random();
-
-// Custom length and algorithm
-$randomHash = Hash::random(40, 'sha512');
+$hash = Hash::random();       // 32-char sha256-based hash
+$hash = Hash::random(16);
+$hash = Hash::random(64, 'sha512');
 ```
 
-### Unique Hash
+### unique()
 
-#### `unique(string $prefix = '', string $algorithm = 'sha256'): string`
-
-Generate a unique hash based on time and random data.
+Generate a unique hash based on the current timestamp and random bytes. Useful as a unique identifier or temporary key:
 
 ```php
-$uniqueId = Hash::unique();
-
-// With prefix
-$uniqueId = Hash::unique('user_');
-
-// Use case: Generate unique identifiers
-$orderId = Hash::unique('order_');
-$sessionId = Hash::unique('session_');
+$id = Hash::unique();
+$id = Hash::unique('user_');  // with a prefix
+$id = Hash::unique('', 'sha512');
 ```
 
-### UUID v4
+### uuid()
 
-#### `uuid(): string`
-
-Generate a UUID version 4.
+Generate a standard UUID v4 string:
 
 ```php
 $uuid = Hash::uuid();
-// Output: 550e8400-e29b-41d4-a716-446655440000
-
-// Use case: Primary keys, unique identifiers
-$userId = Hash::uuid();
-$fileId = Hash::uuid();
+// e.g. "550e8400-e29b-41d4-a716-446655440000"
 ```
+
+---
 
 ## File Hashing
 
-### File Hash
-
-#### `file(string $filepath, string $algorithm = 'sha256', bool $binary = false): string|false`
-
-Create a hash from a file.
+Generate a hash of a file's contents for integrity verification:
 
 ```php
-// Calculate file checksum
-$hash = Hash::file('/path/to/file.pdf');
+$hash = Hash::file('/path/to/file.zip');
+// false if the file does not exist
 
-// Using different algorithm
-$md5Hash = Hash::file('/path/to/file.pdf', 'md5');
+// Custom algorithm
+$hash = Hash::file('/path/to/file.zip', 'sha512');
+```
 
-// Check if file exists
-if ($hash === false) {
-    echo "File not found";
+**Typical use — verify a downloaded file:**
+```php
+$expected = 'abc123...';
+$actual   = Hash::file('/tmp/downloaded.zip');
+
+if (Hash::equals($expected, $actual)) {
+    // File is intact
 }
 ```
 
-**Use Cases:**
-- File integrity verification
-- Detecting file changes
-- Duplicate file detection
+---
 
-### Checksum Methods
+## Salted & Peppered Hashing
 
-#### `checksum(string $data, string $algorithm = 'sha256'): string`
+### salted()
 
-Generate a checksum for data integrity.
+Append a salt to the data before hashing. Useful when you manage salt storage yourself:
 
 ```php
-$data = file_get_contents('config.json');
-$checksum = Hash::checksum($data);
-
-// Store checksum for later verification
-// saveChecksum('config.json', $checksum);
+$hash = Hash::salted('data', 'my-salt');
+$hash = Hash::salted('data', 'my-salt', 'sha512');
 ```
 
-#### `verifyChecksum(string $data, string $checksum, string $algorithm = 'sha256'): bool`
+### peppered()
 
-Verify data against a checksum.
+Apply an application-wide secret (pepper) using HMAC. Unlike a salt, the pepper is never stored in the database — it lives in your application config:
 
 ```php
-$data = file_get_contents('config.json');
-$storedChecksum = getStoredChecksum('config.json');
+$hash = Hash::peppered('data', env('APP_PEPPER'));
+```
 
-if (Hash::verifyChecksum($data, $storedChecksum)) {
-    echo "File integrity verified";
-} else {
-    echo "File has been modified or corrupted";
+> A peppered hash is equivalent to `Hash::hmac($data, $pepper)`.
+
+---
+
+## Checksums
+
+Generate and verify checksums for data integrity checks:
+
+```php
+// Generate
+$checksum = Hash::checksum('file contents or payload');
+
+// Verify
+$valid = Hash::verifyChecksum('file contents or payload', $checksum);
+```
+
+Custom algorithm:
+```php
+$checksum = Hash::checksum('data', 'sha512');
+$valid    = Hash::verifyChecksum('data', $checksum, 'sha512');
+```
+
+---
+
+## Algorithm Support
+
+List all hash algorithms available on the current server:
+
+```php
+$algos = Hash::algorithms();
+// ['md5', 'sha1', 'sha256', 'sha512', 'ripemd160', ...]
+```
+
+Check if a specific algorithm is supported:
+
+```php
+if (Hash::isAlgorithmSupported('sha3-256')) {
+    $hash = Hash::digest('data', 'sha3-256');
 }
 ```
 
-## Utility Methods
-
-### Timing-Safe Comparison
-
-#### `equals(string $known, string $user): bool`
-
-Compare two strings in a timing-attack-safe manner.
-
-```php
-$storedToken = 'abc123def456';
-$userToken = getUserInput();
-
-// NEVER use === for security-critical comparisons
-// BAD:  if ($storedToken === $userToken)
-
-// GOOD: Use timing-safe comparison
-if (Hash::equals($storedToken, $userToken)) {
-    echo "Token is valid";
-}
-```
-
-**Why Timing-Safe Comparison Matters:**
-Standard string comparison (`===`) can leak information through timing, allowing attackers to guess tokens character by character.
-
-### Available Algorithms
-
-#### `algorithms(): array`
-
-Get list of all available hash algorithms.
-
-```php
-$algorithms = Hash::algorithms();
-// Returns: ['md5', 'sha1', 'sha256', 'sha512', 'whirlpool', ...]
-```
-
-#### `isAlgorithmSupported(string $algorithm): bool`
-
-Check if an algorithm is supported.
-
-```php
-if (Hash::isAlgorithmSupported('sha256')) {
-    echo "SHA-256 is supported";
-}
-
-if (!Hash::isAlgorithmSupported('custom_algo')) {
-    echo "Custom algorithm not available";
-}
-```
-
-## Complete Examples
-
-### User Registration
-
-```php
-use Webrium\Hash;
-
-function registerUser($username, $email, $password) {
-    // Hash password with Argon2id (most secure)
-    $hashedPassword = Hash::argon2id($password);
-    
-    // Generate email verification token
-    $verificationToken = Hash::token(64);
-    
-    // Create user ID
-    $userId = Hash::uuid();
-    
-    // Store in database
-    saveUser([
-        'id' => $userId,
-        'username' => $username,
-        'email' => $email,
-        'password' => $hashedPassword,
-        'verification_token' => $verificationToken
-    ]);
-    
-    // Send verification email
-    sendVerificationEmail($email, $verificationToken);
-}
-```
-
-### User Login with Automatic Rehashing
-
-```php
-use Webrium\Hash;
-
-function loginUser($username, $password) {
-    $user = getUserByUsername($username);
-    
-    if (!$user) {
-        return ['success' => false, 'message' => 'Invalid credentials'];
-    }
-    
-    // Verify password and rehash if needed
-    $result = Hash::checkAndRehash(
-        $password,
-        $user['password'],
-        PASSWORD_ARGON2ID
-    );
-    
-    if (!$result['verified']) {
-        return ['success' => false, 'message' => 'Invalid credentials'];
-    }
-    
-    // Update hash if algorithm changed
-    if ($result['hash'] !== null) {
-        updateUserPassword($user['id'], $result['hash']);
-    }
-    
-    // Generate session token
-    $sessionToken = Hash::token(64);
-    createSession($user['id'], $sessionToken);
-    
-    return [
-        'success' => true,
-        'user' => $user,
-        'token' => $sessionToken
-    ];
-}
-```
-
-### API Request Signing
-
-```php
-use Webrium\Hash;
-
-class ApiClient {
-    private $apiKey;
-    
-    public function __construct($apiKey) {
-        $this->apiKey = $apiKey;
-    }
-    
-    public function sendRequest($endpoint, $data) {
-        $payload = json_encode($data);
-        $timestamp = time();
-        
-        // Create signature
-        $signatureData = $payload . $timestamp;
-        $signature = Hash::hmac($signatureData, $this->apiKey);
-        
-        // Send request with signature
-        return $this->httpPost($endpoint, [
-            'payload' => $data,
-            'timestamp' => $timestamp,
-            'signature' => $signature
-        ]);
-    }
-    
-    public function verifyRequest($request) {
-        $payload = json_encode($request['payload']);
-        $signatureData = $payload . $request['timestamp'];
-        
-        return Hash::verifyHmac(
-            $signatureData,
-            $request['signature'],
-            $this->apiKey
-        );
-    }
-}
-```
-
-### File Integrity System
-
-```php
-use Webrium\Hash;
-
-class FileIntegrityChecker {
-    private $checksumFile = 'checksums.json';
-    
-    public function generateChecksums($directory) {
-        $checksums = [];
-        $files = scandir($directory);
-        
-        foreach ($files as $file) {
-            if ($file === '.' || $file === '..') continue;
-            
-            $filepath = $directory . '/' . $file;
-            if (is_file($filepath)) {
-                $checksums[$file] = Hash::file($filepath);
-            }
-        }
-        
-        file_put_contents(
-            $this->checksumFile,
-            json_encode($checksums, JSON_PRETTY_PRINT)
-        );
-        
-        return $checksums;
-    }
-    
-    public function verifyIntegrity($directory) {
-        $storedChecksums = json_decode(
-            file_get_contents($this->checksumFile),
-            true
-        );
-        
-        $results = [];
-        
-        foreach ($storedChecksums as $file => $checksum) {
-            $filepath = $directory . '/' . $file;
-            
-            if (!file_exists($filepath)) {
-                $results[$file] = 'MISSING';
-                continue;
-            }
-            
-            $currentHash = Hash::file($filepath);
-            
-            if (Hash::equals($checksum, $currentHash)) {
-                $results[$file] = 'OK';
-            } else {
-                $results[$file] = 'MODIFIED';
-            }
-        }
-        
-        return $results;
-    }
-}
-```
-
-### Password Reset Flow
-
-```php
-use Webrium\Hash;
-
-class PasswordReset {
-    public function requestReset($email) {
-        $user = getUserByEmail($email);
-        
-        if (!$user) {
-            return ['success' => false];
-        }
-        
-        // Generate secure reset token
-        $resetToken = Hash::token(64);
-        $resetTokenHash = Hash::sha256($resetToken);
-        
-        // Store hashed token with expiry
-        saveResetToken($user['id'], $resetTokenHash, time() + 3600);
-        
-        // Send email with plain token
-        sendResetEmail($email, $resetToken);
-        
-        return ['success' => true];
-    }
-    
-    public function resetPassword($token, $newPassword) {
-        // Hash the provided token
-        $tokenHash = Hash::sha256($token);
-        
-        // Find user by token hash
-        $resetData = getResetTokenData($tokenHash);
-        
-        if (!$resetData || $resetData['expires'] < time()) {
-            return ['success' => false, 'message' => 'Invalid or expired token'];
-        }
-        
-        // Hash new password
-        $newHash = Hash::argon2id($newPassword);
-        
-        // Update password
-        updateUserPassword($resetData['user_id'], $newHash);
-        
-        // Delete reset token
-        deleteResetToken($tokenHash);
-        
-        return ['success' => true];
-    }
-}
-```
-
-## Security Best Practices
-
-### Password Hashing
-
-1. **Use Argon2id when available**
-   ```php
-   // Best option
-   $hash = Hash::argon2id($password);
-   
-   // Fallback to bcrypt if Argon2id not available
-   $hash = Hash::bcrypt($password, 12);
-   ```
-
-2. **Never use MD5 or SHA for passwords**
-   ```php
-   // NEVER DO THIS for passwords
-   $hash = Hash::md5($password); // ❌ BAD
-   $hash = Hash::sha256($password); // ❌ BAD
-   
-   // ALWAYS use password-specific methods
-   $hash = Hash::make($password); // ✓ GOOD
-   ```
-
-3. **Implement automatic rehashing**
-   ```php
-   // Update old hashes on login
-   $result = Hash::checkAndRehash($password, $oldHash);
-   if ($result['hash'] !== null) {
-       updateDatabase($result['hash']);
-   }
-   ```
-
-### Token Generation
-
-1. **Use secure random tokens**
-   ```php
-   // Good for security tokens
-   $token = Hash::token(64);
-   
-   // Store hash of token, not plain token
-   $tokenHash = Hash::sha256($token);
-   saveToDatabase($tokenHash);
-   ```
-
-2. **Never use predictable values**
-   ```php
-   // ❌ BAD - Predictable
-   $token = md5($userId . time());
-   
-   // ✓ GOOD - Cryptographically secure
-   $token = Hash::token();
-   ```
-
-### Comparison
-
-1. **Always use timing-safe comparison for security tokens**
-   ```php
-   // ❌ BAD - Vulnerable to timing attacks
-   if ($userToken === $storedToken) { }
-   
-   // ✓ GOOD - Timing-safe
-   if (Hash::equals($userToken, $storedToken)) { }
-   ```
-
-### HMAC Usage
-
-1. **Keep keys secret and rotate regularly**
-   ```php
-   // Store in environment variables
-   $secretKey = getenv('HMAC_SECRET_KEY');
-   $signature = Hash::hmac($data, $secretKey);
-   ```
-
-2. **Include timestamp to prevent replay attacks**
-   ```php
-   $data = json_encode($payload) . time();
-   $signature = Hash::hmac($data, $secretKey);
-   ```
-
-## Performance Considerations
-
-### Bcrypt Cost
-
-```php
-// Development (faster)
-$hash = Hash::bcrypt($password, 8);
-
-// Production (secure)
-$hash = Hash::bcrypt($password, 12);
-
-// High-security systems
-$hash = Hash::bcrypt($password, 14);
-```
-
-**Cost Benchmark (approximate):**
-- Cost 10: ~0.1s per hash
-- Cost 12: ~0.4s per hash
-- Cost 14: ~1.6s per hash
-
-### Argon2 Tuning
-
-```php
-// Low resources (testing)
-$hash = Hash::argon2id($password,
-    memoryCost: 32768,  // 32 MB
-    timeCost: 2
-);
-
-// Balanced (production)
-$hash = Hash::argon2id($password,
-    memoryCost: 65536,  // 64 MB
-    timeCost: 4
-);
-
-// High security
-$hash = Hash::argon2id($password,
-    memoryCost: 262144, // 256 MB
-    timeCost: 8
-);
-```
-
-## PHP Version Compatibility
-
-The Hash class is **fully compatible with PHP 8.0 and higher**, including:
-- PHP 8.0+
-- PHP 8.1+
-- PHP 8.2+
-- PHP 8.3+
-
-**Features:**
-- Uses native PHP password hashing functions
-- Supports all modern hashing algorithms
-- Compatible with PHP 8 named parameters
-
-## Requirements
-
-- Part of the Webrium framework
-- PHP 8.0 or higher
-- OpenSSL extension (usually included by default)
-- Argon2 support depends on PHP compilation
-
-## Security Notes
-
-1. **Never roll your own crypto** - This class uses PHP's built-in cryptographic functions
-2. **Keep algorithms updated** - Use `checkAndRehash()` to upgrade old hashes
-3. **Secure key storage** - Store HMAC keys and secrets in environment variables
-4. **Timing attacks** - Always use `Hash::equals()` for security-critical comparisons
-5. **Salt/Pepper** - Password functions handle salting automatically; don't add manual salts to passwords
-
-
-## Contributing
-
-This is a framework component. For bug reports or feature requests, please contact the Webrium framework maintainers.
+---
+
+## API Reference
+
+### Password Methods
+
+| Method | Description |
+|---|---|
+| `Hash::make($password, $algorithm, $options)` | Hash a password |
+| `Hash::check($password, $hash)` | Verify a password against a hash |
+| `Hash::checkAndRehash($password, $hash, $algorithm, $options)` | Verify and rehash if needed |
+| `Hash::needsRehash($hash, $algorithm, $options)` | Check if a hash needs upgrading |
+| `Hash::info($hash)` | Get algorithm and options from a hash |
+| `Hash::getAlgorithm($hash)` | Get algorithm name from a hash |
+| `Hash::bcrypt($password, $cost)` | Hash with bcrypt |
+| `Hash::argon2i($password, $memoryCost, $timeCost, $threads)` | Hash with Argon2i |
+| `Hash::argon2id($password, $memoryCost, $timeCost, $threads)` | Hash with Argon2id |
+
+### Data Hashing Methods
+
+| Method | Description |
+|---|---|
+| `Hash::digest($data, $algorithm, $binary)` | Hash data with any algorithm |
+| `Hash::md5($data, $binary)` | MD5 hash |
+| `Hash::sha1($data, $binary)` | SHA-1 hash |
+| `Hash::sha256($data, $binary)` | SHA-256 hash |
+| `Hash::sha512($data, $binary)` | SHA-512 hash |
+| `Hash::file($filepath, $algorithm, $binary)` | Hash a file |
+| `Hash::salted($data, $salt, $algorithm)` | Hash data with a salt |
+| `Hash::peppered($data, $pepper, $algorithm)` | Hash data with a pepper (HMAC-based) |
+| `Hash::checksum($data, $algorithm)` | Generate a checksum |
+| `Hash::verifyChecksum($data, $checksum, $algorithm)` | Verify a checksum |
+
+### HMAC & Comparison Methods
+
+| Method | Description |
+|---|---|
+| `Hash::hmac($data, $key, $algorithm, $binary)` | Generate an HMAC |
+| `Hash::verifyHmac($data, $hmac, $key, $algorithm)` | Verify an HMAC |
+| `Hash::equals($known, $user)` | Timing-safe string comparison |
+
+### Token & ID Methods
+
+| Method | Description |
+|---|---|
+| `Hash::token($length)` | Generate a secure URL-safe hex token |
+| `Hash::random($length, $algorithm)` | Generate a random hash |
+| `Hash::unique($prefix, $algorithm)` | Generate a unique time-based hash |
+| `Hash::uuid()` | Generate a UUID v4 |
+
+### Utility Methods
+
+| Method | Description |
+|---|---|
+| `Hash::algorithms()` | List all available hash algorithms |
+| `Hash::isAlgorithmSupported($algorithm)` | Check if an algorithm is supported |
