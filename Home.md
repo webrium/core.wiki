@@ -9,7 +9,7 @@ Welcome to the official documentation for **Webrium Core**, a lightweight and po
 ## 🌐 Request & Response
 * **[Url](https://github.com/webrium/core/wiki/Url)**: Helpers for managing and generating URLs.
 * **[Header](https://github.com/webrium/core/wiki/Header)**: Methods for handling HTTP headers.
-* **[Http Client](https://github.com/webrium/core/wiki/Http-client)**: A simple way to make outgoing HTTP requests.
+* **[Http Client](https://github.com/webrium/core/wiki/HttpClient)**: A simple way to make outgoing HTTP requests.
 
 ## 🛡️ Security & Validation
 * **[Validator](https://github.com/webrium/core/wiki/From-Validator)**: Robust tools for validating user input and forms.
