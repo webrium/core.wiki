@@ -1,236 +1,238 @@
-# Helper Functions
-
-Webrium provides a set of global helper functions that act as convenient shortcuts for the most commonly used operations in your application. They are available everywhere — in controllers, views, and route closures — without any import.
-
----
-
-## Table of Contents
-
-- [URL Helpers](#url-helpers)
-- [Redirects](#redirects)
-- [Request Input](#request-input)
-- [Form Helpers (Old Input & Errors)](#form-helpers-old-input--errors)
-- [Flash Messages](#flash-messages)
-- [Path Helpers](#path-helpers)
-- [Environment](#environment)
-- [Localization](#localization)
-- [Named Routes](#named-routes)
-- [Vite Assets](#vite-assets)
-
----
-
-## URL Helpers
-
-**`url()`** — Generate an absolute URL for any relative path:
-
+# Helper Functions Reference
+Webrium provides a set of global helper functions, available everywhere in your application without any `use` statements. Most are thin wrappers around the framework's core classes, designed for quick, expressive access in routes, controllers, and views.
+ 
+## URL & Routing
+ 
+### `url(string $path = ''): string`
+ 
+Generate a full URL for a given relative path.
+ 
 ```php
-$link = url('products/list');
-// https://example.com/products/list
-
-$home = url();
-// https://example.com/
+url('products/list'); // https://example.com/products/list
+url();                  // https://example.com
 ```
-
-**`current_url()`** — Get the full URL of the current request:
-
+ 
+### `current_url(): string`
+ 
+Get the full URL of the current request.
+ 
 ```php
-$current = current_url();
-// https://example.com/dashboard?tab=settings
+current_url(); // https://example.com/users/42?tab=settings
 ```
-
----
-
-## Redirects
-
-**`redirect()`** — Redirect the user to any URL. Returns a `RequestBack` instance so it can be returned directly from a controller:
-
+ 
+### `route(string $name, array $params = []): string`
+ 
+Generate a URL for a named route.
+ 
+```php
+route('users.show', ['id' => 42]); // /users/42
+```
+ 
+See [Routing — Named Routes](../routing/01-basic-routing.md#named-routes).
+ 
+## Responses & Redirects
+ 
+### `respond(mixed $data, int $statusCode = 200): never`
+ 
+Send a response and terminate the request. Arrays and objects are JSON-encoded automatically; any other value is cast to string and sent as-is.
+ 
+```php
+return respond(['status' => 'ok']);
+return respond(['error' => 'Not found'], 404);
+```
+ 
+### `redirect(string $url, int $statusCode = 303): never`
+ 
+Redirect to a URL and terminate the request. URLs containing line breaks are rejected with an `InvalidArgumentException` to prevent header injection.
+ 
 ```php
 return redirect('/login');
-
-// With a custom status code
-return redirect('/new-page', 301);
+return redirect('/dashboard', 302);
 ```
-
-**`back()`** — Redirect the user back to the previous page using the `HTTP_REFERER` header:
-
+ 
+### `back(): never`
+ 
+Redirect to the previous page, based on the `Referer` header. Falls back to the application base URL if no referer is present.
+ 
 ```php
 return back();
 ```
-
-Typical use after form validation:
-
+ 
+### Building response payloads — `html()`, `json()`, `text()`
+ 
+These return a `ResponsePayload` object (with the right `Content-Type` set) instead of terminating the request, so you `return` them from a controller and let the framework send them. This is the alternative to `respond()` when you want to set the content type explicitly or keep building the response.
+ 
 ```php
-public function store()
-{
-    $input = input();
-
-    if (empty($input['title'])) {
-        return back();
-    }
-
-    // ... save and redirect
-    return redirect('/posts');
-}
+return html('<h1>Hello</h1>');         // text/html; charset=utf-8
+return json(['status' => 'ok']);       // application/json; charset=utf-8
+return text('plain output');           // text/plain; charset=utf-8
+ 
+return json(['error' => 'Not found'], 404);
 ```
-
----
-
+ 
+- `html(string $content, int $statusCode = 200): ResponsePayload`
+- `json(mixed $data, int $statusCode = 200): ResponsePayload` — encodes the data here; if encoding fails it returns a `500` error payload instead.
+- `text(string $content, int $statusCode = 200): ResponsePayload`
 ## Request Input
-
-**`input()`** — Retrieve input values from the current request (GET, POST, or JSON body):
-
+ 
+### `input(?string $name = null, mixed $default = null): mixed`
+ 
+Retrieve a value from the current request — query string for `GET`, body for `POST`/`PUT`/`PATCH`/`DELETE` (JSON or form-encoded).
+ 
 ```php
-// Single field
-$name = input('name');
-
-// With a default fallback
-$page = input('page', 1);
-
-// All input as an associative array
-$all = input();
+input('email');                // a single field
+input('page', 1);              // with a default
+input();                        // all input as an array
 ```
-
----
-
-## Form Helpers (Old Input & Errors)
-
-These helpers make it easy to repopulate form fields and display validation errors after a failed submission.
-
-**`old()`** — Retrieve the previously submitted value for a field:
-
+ 
+See [Requests](../requests/01-basics.md).
+ 
+## Validation, Errors & Old Input
+ 
+### `errors(string|false $name = false): mixed`
+ 
+Retrieve flashed validation errors from the previous request.
+ 
 ```php
-<input type="text" name="email" value="<?= old('email') ?>">
-
-// With a default fallback
-<input type="text" name="country" value="<?= old('country', 'US') ?>">
+errors();          // all errors: ['field' => 'message', ...]
+errors('email');    // error message for 'email', or null
 ```
-
-**`errors()`** — Retrieve validation error messages carried over from the previous request:
-
+ 
+### `old(string $name, mixed $default = ''): mixed`
+ 
+Retrieve the previous request's input value for a field — useful for repopulating forms.
+ 
 ```php
-// Get the error for a specific field
-$error = errors('email');
-
-// Get all errors as an array
-$allErrors = errors();
+old('email');
+old('email', 'default@example.com');
 ```
-
-Example in a view:
-
+ 
+### `message(bool $justGetText = false): mixed`
+ 
+Retrieve a flashed message from the previous request.
+ 
 ```php
-<input type="text" name="email" value="<?= old('email') ?>">
-<?php if ($error = errors('email')): ?>
-    <span class="error"><?= $error ?></span>
-<?php endif; ?>
+message();        // full message data
+message(true);    // raw text only
 ```
-
----
-
-## Flash Messages
-
-**`message()`** — Retrieve a flash message set during the previous request:
-
+ 
+See [Sessions — Flash Messages, Errors, and Old Input](../digging-deeper/02-sessions.md#flash-messages-errors-and-old-input).
+ 
+## Paths
+ 
+All path helpers except `root_path()` resolve through directory aliases registered in the `Directory` class, so they reflect your project's actual configured paths. Each accepts an optional sub-path and returns an absolute filesystem path (an empty string if the alias is not registered).
+ 
+### `public_path(string $path = ''): string`
+ 
+Absolute path inside the `public` directory.
+ 
 ```php
-// Get the full message object (includes metadata)
-$msg = message();
-
-// Get only the message text
-$text = message(true);
+public_path('images/logo.png');
 ```
-
-Example in a view:
-
+ 
+### `app_path(string $path = ''): string`
+ 
+Absolute path inside the `app` directory.
+ 
 ```php
-<?php if ($text = message(true)): ?>
-    <div class="alert"><?= $text ?></div>
-<?php endif; ?>
+app_path('Models/User.php');
 ```
-
----
-
-## Path Helpers
-
-These helpers return absolute filesystem paths, useful when reading or writing files in your application.
-
+ 
+### `storage_path(string $path = ''): string`
+ 
+Absolute path inside the application's storage directory.
+ 
 ```php
-// Path inside the public directory
-$path = public_path('images/logo.png');
-// /var/www/app/public/images/logo.png
-
-// Path inside the app directory
-$path = app_path('Models/User.php');
-// /var/www/app/app/Models/User.php
-
-// Path inside the storage directory
-$path = storage_path('logs/app.log');
-// /var/www/app/storage/logs/app.log
-
-// Path relative to the application root
-$path = root_path('.env');
-// /var/www/app/.env
+storage_path('logs/app.log');
+storage_path('app/uploads');
 ```
-
----
-
-## Environment
-
-**`env()`** — Read an environment variable defined in your `.env` file:
-
+ 
+### `config_path(string $path = ''): string`
+ 
+Absolute path inside the `config` directory.
+ 
 ```php
-$debug = env('APP_DEBUG');
-
-// With a default fallback
-$dbHost = env('DB_HOST', 'localhost');
+config_path('database.php');
 ```
-
----
-
-## Localization
-
-**`lang()`** — Translate a key into the current locale's string:
-
+ 
+### `resource_path(string $path = ''): string`
+ 
+Absolute path inside the views directory.
+ 
 ```php
-$text = lang('auth.login_failed');
-// "Invalid email or password."
-
-// With dynamic replacements
-$text = lang('welcome.greeting', ['name' => 'John']);
-// "Welcome, John!"
+resource_path('emails/welcome.php');
 ```
-
----
-
-## Named Routes
-
-**`route()`** — Generate a URL for a named route:
-
+ 
+### `root_path(string $path = ''): string`
+ 
+Absolute path relative to the project root (resolved directly from the application root, not via a directory alias).
+ 
 ```php
-$url = route('user.show', ['id' => 42]);
-// /users/42
-
-$url = route('post.edit', ['id' => 10]);
-// /posts/10/edit
+root_path('composer.json');
 ```
-
-This is a shortcut for `Route::route()`. See the [Route documentation](Route) for how to assign names to routes.
-
----
-
-## Vite Assets
-
-**`vite_assets()`** — Output the correct HTML `<script>` and `<link>` tags for your Vite entry point. Handles both development and production modes automatically:
-
+ 
+## Configuration & Localization
+ 
+### `env(string $name, mixed $default = null): mixed`
+ 
+Retrieve a value from `.env`.
+ 
 ```php
-<!DOCTYPE html>
-<html>
+env('DB_HOST', '127.0.0.1');
+env('APP_DEBUG', false);
+env('OPTIONAL_KEY');           // returns null if unset
+```
+ 
+See [Configuration](../getting-started/04-configuration.md).
+ 
+### `lang(string $key, array $replacements = []): string`
+ 
+Translate a string using the current locale.
+ 
+```php
+lang('messages.welcome');
+lang('messages.greeting', ['name' => 'Alice']);
+```
+ 
+See [Localization](../digging-deeper/03-localization.md).
+ 
+## Frontend
+ 
+### `vite_assets(?string $entryPoint = null): string`
+ 
+Render the appropriate `<script>`/`<link>` tags for Vite assets — the dev server tag in development, or hashed manifest assets in production. Pass an entry point to override the default.
+ 
+```blade
 <head>
-    <?= vite_assets() ?>
+    {!! vite_assets() !!}
+    {!! vite_assets('resources/js/admin.js') !!}
 </head>
-<body>
-    ...
-</body>
-</html>
 ```
-
-- In **development**, outputs the Vite dev server `<script>` tag.
-- In **production**, reads the hashed asset manifest and outputs the correct `<script>` and `<link>` tags.
+ 
+## Quick Reference Table
+ 
+| Function | Returns | Purpose |
+|---|---|---|
+| `url($path)` | `string` | Build a full URL |
+| `current_url()` | `string` | Current request URL |
+| `route($name, $params)` | `string` | URL for a named route |
+| `respond($data, $code)` | `never` | Send a response and exit |
+| `redirect($url, $code)` | `never` | Redirect and exit |
+| `back()` | `never` | Redirect to previous page |
+| `html($content, $code)` | `ResponsePayload` | Build an HTML response |
+| `json($data, $code)` | `ResponsePayload` | Build a JSON response |
+| `text($content, $code)` | `ResponsePayload` | Build a plain-text response |
+| `input($name, $default)` | `mixed` | Get request input |
+| `errors($name)` | `mixed` | Get flashed validation errors |
+| `old($name, $default)` | `mixed` | Get previous input value |
+| `message($raw)` | `mixed` | Get flashed message |
+| `public_path($path)` | `string` | Path in `public/` |
+| `app_path($path)` | `string` | Path in `app/` |
+| `storage_path($path)` | `string` | Path in storage |
+| `config_path($path)` | `string` | Path in `config/` |
+| `resource_path($path)` | `string` | Path in views directory |
+| `root_path($path)` | `string` | Path from project root |
+| `env($name, $default)` | `mixed` | Get `.env` value |
+| `lang($key, $replacements)` | `string` | Translate a string |
+| `vite_assets($entry)` | `string` | Vite asset tags |
+ 
